@@ -98,7 +98,7 @@ Sorting
 Combining all parameters
 ::::::::::::::::::::::::
 
-* **/articles?sort=-last_modified&last_modified_max=1434510000&page=1&per_page=20**
+* /articles?sort=-last_modified&last_modified_max=1434510000&page=1&per_page=20
 
 List of available url parameters
 ::::::::::::::::::::::::::::::::
