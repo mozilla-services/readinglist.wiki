@@ -254,8 +254,8 @@ The PATCH response is the modified record (full).
     ``last_modified`` is updated to the current server timestamp.
 
 :note:
-    If ``unread`` is change back to true, we need to change automatically
-    ``mark_read_by`` and ``mark_read_on`` to null.
+    If ``unread`` is change back to true, ``mark_read_by`` and ``mark_read_on``
+    are changed automatically to null.
 
 Batch operations
 ================
@@ -356,7 +356,7 @@ Modified-Since filtering
 
 A ``Modified-Since`` header can be added to requests on collection endpoints, to only fetch the modified items since this timestamp (server).
 
-We will use the ``last_modified`` attribute on articles to accomplish this.
+The ``last_modified`` attribute of articles is used to accomplish this.
 
 The Accept-Modified-Since header
 --------------------------------
@@ -384,7 +384,7 @@ A ``Backoff`` header will be added when the server is under heavy load. It provi
     This feature could be handled by `videur <https://github.com/mozilla/videur>`_
 
 :note:
-    In other implementations at Mozilla, we had ``X-Weave-Backoff`` and ``X-Backoff`` but the ``X-`` prefix for header has been deprecated since (http://tools.ietf.org/html/rfc6648).
+    In other implementations at Mozilla, there was ``X-Weave-Backoff`` and ``X-Backoff`` but the ``X-`` prefix for header `has been deprecated since <http://tools.ietf.org/html/rfc6648>`_.
 
 Retry-After indicators
 ======================
