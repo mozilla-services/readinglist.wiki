@@ -3,6 +3,31 @@ Description
 
 Reading list is a service that help to synchronize articles url in between device of the same person.
 
+Authentication
+==============
+
+OAuth token
+-----------
+
+Use the OAuth token with this header:
+
+::
+
+    Authorization: Bearer <oauth_token>
+
+Obtain the token
+::::::::::::::::
+
+* Navigate the client to ``/v1/fxa-oauth/login``, it will be redirected to FxA login form
+* After submitting the credentials on FxA content server, it will be redirect
+  to ``/v1/fxa-oauth/token``, which provides the OAuth token in a JSON object.
+
+::
+
+    {
+        "token": "oihyvuh-fefe-ldpieo98963fyhrn"
+    }
+
 Data model
 ==========
 
@@ -50,6 +75,27 @@ Data model
 
 API
 ===
+
+GET /
+-----
+
+The returned value is a json mapping containing:
+
+- ``hello``: the name of the service (``"readinglist"``)
+- ``version``: complete version (``"X.Y.Z"``)
+- ``url``: absolute URI of the API (*can be used by client to build URIs*)
+- ``eos``: date of end of support in ISO 8601 format (``"yyyy-mm-dd"``, null if unknown)
+
+GET /__heartbeat__
+------------------
+
+Return the status of each readinglist's services.
+
+::
+
+    {"database": true}
+
+Return ``200`` if eveything is all right and ``503`` if something doesn't work.
 
 GET /articles
 -------------
@@ -208,27 +254,6 @@ The PATCH response is the modified record (full).
 :note:
     If ``unread`` is change back to true, we need to change automatically
     ``mark_read_by`` and ``mark_read_on`` to null.
-
-GET /
------
-
-The returned value is a json mapping containing:
-
-- ``hello``: the name of the service (``"readinglist"``)
-- ``version``: complete version (``"X.Y.Z"``)
-- ``url``: absolute URI of the API (*can be used by client to build URIs*)
-- ``eos``: date of end of support in ISO 8601 format (``"yyyy-mm-dd"``, null if unknown)
-
-GET /__heartbeat__
-------------------
-
-Return the status of each readinglist's services.
-
-::
-
-    {"database": true}
-
-Return ``200`` if eveything is all right and ``503`` if something doesn't work.
 
 Batch operations
 ================
@@ -425,28 +450,3 @@ Deprecation
 A track of the client version will be kept to know after which date each old version can be shutdown.
 
 Everything will be made to keep endpoint working cross API version. The date of the end of support is provided in the API root URL (e.g. ``/v0``)
-
-Authentication
-==============
-
-OAuth token
------------
-
-Use the OAuth token with this header:
-
-::
-
-    Authorization: Bearer <oauth_token>
-
-Obtain the token
-::::::::::::::::
-
-* Navigate the client to ``/v1/fxa-oauth/login``, it will be redirected to FxA login form
-* After submitting the credentials on FxA content server, it will be redirect
-  to ``/v1/fxa-oauth/token``, which provides the OAuth token in a JSON object.
-
-::
-
-    {
-        "token": "oihyvuh-fefe-ldpieo98963fyhrn"
-    }
