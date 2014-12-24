@@ -71,22 +71,18 @@ The returned value is a json mapping containing:
 Pagination
 ::::::::::
 
-**/articles?page=1&per_page=20**
+* /articles?page=1&per_page=20
 
 Filtering
 :::::::::
 
 **Single value**
 
-* **/articles?status=unread**
+* /articles?status=unread
 
 **Multiple values**
 
-* **/articles?status=read,archived**
-
-**Range values**
-
-* **/articles?last_modified_min=1419410000&last_modified_max=1434510000**
+* /articles?status=read,archived
 
 :note:
     Will return an error if an attribute is unknown.
@@ -94,7 +90,7 @@ Filtering
 Sorting
 :::::::
 
-* **/articles?sort=-last_modified,title**
+* /articles?sort=-last_modified,title
 
 :note:
     Will return an error if an attribute is unknown.
