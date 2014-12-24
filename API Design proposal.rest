@@ -84,8 +84,19 @@ Filtering
 
 * /articles?status=read,archived
 
+
 :note:
     Will return an error if an attribute is unknown.
+
+:note:
+    Relevance of this is currently under discussion. See https://github.com/mozilla-services/readinglist/issues/14
+
+
+Range filtering
+:::::::::::::::
+
+Using ``If-Range`` header, the list filtered with regards to the ``last_modified`` attribute.
+
 
 Sorting
 :::::::
@@ -98,15 +109,15 @@ Sorting
 Combining all parameters
 ::::::::::::::::::::::::
 
-* /articles?sort=-last_modified&last_modified_max=1434510000&page=1&per_page=20
+* /articles?sort=-last_modified&page=1&per_page=20
 
 List of available url parameters
 ::::::::::::::::::::::::::::::::
 
- - page: int
- - per_page: int
- - sort: list
- - last_modified_after: timestamp
+- ``page``: int
+- ``per_page``: int
+- ``sort``: list
+- ``<attribute name>``: filter by value(s)
 
 POST /articles
 --------------
