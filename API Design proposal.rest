@@ -191,7 +191,7 @@ PATCH|POST /articles/<id>
 Modify a specific article by its id. The PATCH body is a JSON
 mapping containing a subset of articles fields.
 
-The DELETE response is the record that was deleted.
+The PATCH|POST response is the modified record (full).
 
 **Modifiable fields**
 
