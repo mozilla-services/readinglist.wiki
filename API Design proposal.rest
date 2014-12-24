@@ -183,15 +183,15 @@ Delete a specific article by its id.
 
 The DELETE response is the record that was deleted.
 
-PATCH|POST /articles/<id>
--------------------------
+PATCH /articles/<id>
+--------------------
 
 **Requires an FxA Oauth authentication**
 
 Modify a specific article by its id. The PATCH body is a JSON
 mapping containing a subset of articles fields.
 
-The PATCH|POST response is the modified record (full).
+The PATCH response is the modified record (full).
 
 **Modifiable fields**
 
@@ -208,6 +208,214 @@ The PATCH|POST response is the modified record (full).
 :note:
     If ``unread`` is change back to true, we need to change automatically
     ``mark_read_by`` and ``mark_read_on`` to null.
+
+GET /
+-----
+
+The returned value is a json mapping containing:
+
+- ``hello``: the name of the service (``"readinglist"``)
+- ``version``: complete version (``"X.Y.Z"``)
+- ``url``: absolute URI of the API (*can be used by client to build URIs*)
+- ``eos``: date of end of support in ISO 8601 format (``"yyyy-mm-dd"``, null if unknown)
+
+GET /__heartbeat__
+------------------
+
+Return the status of each readinglist's services.
+
+::
+
+    {"database": true}
+
+Return ``200`` if eveything is all right and ``503`` if something doesn't work.
+
+Batch operations
+================
+
+Creation
+--------
+
+With POST ``/articles``, if the POST body is a JSON list, each item will be validated and created::
+
+     [
+         {"title": "website1", ...},
+         {"title": "website2", ...},
+     ]
+
+The response will also be a list::
+
+     [
+         {"id": "id1", "title": "website1", ...},
+         {"id": "id2", "title": "website2", ...},
+     ]
+
+Update
+------
+
+Update multiple articles at once with a PATCH on ``/articles``.
+
+The PATCH request body is list of articles::
+
+     [
+         {"id": "id1", "title": "website1", ...},
+         {"id": "id2", "title": "website2", ...},
+     ]
+
+The PATCH response body is a JSON mapping with a ``updated`` attribute::
+
+    {
+         "updated": [
+             {"id": "id1", "title": "website1", ...},
+             {"id": "id2", "title": "website2", ...},
+         ]
+    }
+
+Handling deleted articles
+:::::::::::::::::::::::::
+
+In case one of the articles does not exist anymore, it will be returned among deleted in the response.
+
+::
+
+    DELETE /articles/id3
+    < 200 OK
+
+    PATCH /articles
+    > [{"id": "id3", "state": "archived"}, {"id": "id1", "title": "blah"}]
+    < 200 OK
+    < {"updated": ["id1"], "deleted": ["id3"]}
+
+Delete
+------
+
+Delete multiple articles with a DELETE on ``/articles``. 
+
+The DELETE request body is a JSON with a list of ids::
+
+    ["id1", "id2"]
+
+The DELETE response body is a JSON mapping with a ``deleted`` attribute::
+
+    {
+         "deleted": ["id1", "id2"]
+    }
+
+Validation errors
+-----------------
+
+::
+
+    {
+        "title": "Title must be a string",
+        "url": "URL is invalid",
+    }
+
+See `Error responses`_ for more details about errors.
+
+Timestamp header
+================
+
+The ``Timestamp`` header will be included with all “200” and “401” responses, giving the current POSIX timestamp as seen by the server, in seconds (*epoch*). It can be used by the client to adjust the time used for the ``Modified-Since`` header (*last sync*).
+
+::
+
+    Timestamp: 1419433186
+
+Last-Modified filtering
+=======================
+
+``Modified-Since`` header can be send on a collection request to get only the items that have been modified in between this date range.
+
+The Accept-Modified-Since header
+--------------------------------
+
+Any endpoint accepting ``Modified-Since`` header will have a ``Accept-Modified-Since: timestamp`` response header.
+
+The Modified-Since header
+-------------------------
+
+It should be the timestamp after which returned items have changed.
+
+Backoff indicators
+==================
+
+A ``Backoff`` header will be added when the server is under heavy load. It provides a number of seconds during which the client should avoid doing unnecessary requests.
+
+::
+
+    Backoff: 30
+
+:note:
+    The back-off time is configurable.
+
+:note:
+    This feature could be handled by `videur <https://github.com/mozilla/videur>`_
+
+:note:
+    In other implementations at Mozilla, we had ``X-Weave-Backoff`` and ``X-Backoff`` but the ``X-`` prefix for header has been deprecated since (http://tools.ietf.org/html/rfc6648).
+
+Retry-After indicators
+======================
+
+On a 5XX error, the ``Retry-After`` header is returned telling the client how many seconds it should wait before trying again.
+
+::
+
+    Retry-After: 30
+
+Error responses
+===============
+
+Every response is JSON.
+
+If the HTTP status is not OK (<200 or >=400), the response contains a JSON mapping, with the following attributes:
+
+**Example error**::
+
+    {
+      "code": 400, // matches the HTTP status code
+      "errno": 101, // stable application-level error number
+      "error": "Bad Request", // string description of error type
+      "message": "Unknown client",
+      "info": "Link to documentation of the error."
+    }
+
++-------------+-------+------------------------------------------------+
+| status code | errno | description                                    |
++-------------+-------+------------------------------------------------+
+| 401         | 104   | Missing Authorization Token                    |
+| 401         | 105   | Invalid Authorization Token                    |
+| 400         | 106   | request body was not valid JSON                |
+| 400         | 107   | invalid request parameter                      |
+| 400         | 108   | missing request parameter                      |
+| 401         | 110   | Invalid Token                                  |
+| 401         | 111   | Missing Token                                  |
+| 403         | 121   | Ressource's access forbidden for this user     |
+| 411         | 112   | Content-Length header was not provided         |
+| 413         | 113   | Request body too large                         |
+| 429         | 117   | Client has sent too many requests              |
+| 500         | 999   | Internal Server Error                          |
+| 503         | 201   | Service Temporary unavailable due to high load |
++-------------+-------+------------------------------------------------+
+
+API versioning
+==============
+
+The API versioning is based on the application version deployed. It follows `semver <http://semver.org/>`_.
+
+During development the server will be 0.X.X, the server endpoint will be prefixed by ``/v0``.
+
+Each API change will imply the major version number to be incremented.
+
+The ``/`` endpoint will redirect to the last API version.
+
+Deprecation
+-----------
+
+A track of the client version will be kept to know after which date each old version can be shutdown.
+
+Everything will be made to keep endpoint working cross API version. The date of the end of support is provided in the API root URL (e.g. ``/v0``)
 
 Authentication
 ==============
