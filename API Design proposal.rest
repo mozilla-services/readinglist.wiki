@@ -18,9 +18,9 @@ Use the OAuth token with this header:
 Obtain the token
 ::::::::::::::::
 
-* Navigate the client to ``/v1/fxa-oauth/login``, it will be redirected to FxA login form
-* After submitting the credentials on FxA content server, it will be redirect
-  to ``/v1/fxa-oauth/token``, which provides the OAuth token in a JSON object.
+* Navigate the client to ``/v1/fxa-oauth/login``, a session cookie will be set, and it will be redirected to login form on FxA content server
+* After submitting the credentials, it will be redirect
+  to ``/v1/fxa-oauth/token``, which validates the session and provides the OAuth token in a JSON object.
 
 ::
 
@@ -40,9 +40,9 @@ Data model
 +--------------------+------------+----------------------------------+
 | ``last_modified``  | Timestamp  | server timestamp                 |
 +--------------------+------------+----------------------------------+
-| ``url``            | URL        |                                  |
+| ``url``            | URL        | valid (RFC)                      |
 +--------------------+------------+----------------------------------+
-| ``title``          | String(255)|                                  |
+| ``title``          | String(255)| 1 character min.                 |
 +--------------------+------------+----------------------------------+
 | ``resolved_url``   | URL        |                                  |
 +--------------------+------------+----------------------------------+
@@ -60,13 +60,13 @@ Data model
 +--------------------+------------+----------------------------------+
 | ``unread``         | Boolean    |                                  |
 +--------------------+------------+----------------------------------+
-| ``added_by``       | Device     | device name #23                  |
+| ``added_by``       | Device     | device name (cf. issue #23)      |
 +--------------------+------------+----------------------------------+
 | ``added_on``       | Timestamp  | device timestamp                 |
 +--------------------+------------+----------------------------------+
 | ``stored_on``      | Timestamp  | server timestamp                 |
 +--------------------+------------+----------------------------------+
-| ``marked_read_by`` | Device     | device name #23                  |
+| ``marked_read_by`` | Device     | device name (cf. issue #23)      |
 +--------------------+------------+----------------------------------+
 | ``marked_read_on`` | Timestamp  | device timestamp                 |
 +--------------------+------------+----------------------------------+
@@ -172,10 +172,10 @@ POST /articles
 Used to create an article on the server. The POST body is a JSON
 mapping containing:
 
-- ``url``: (*valid*)
-- ``title``: (*1 char. min.*)
-- ``added_by``: name of device (*1 char. min*)
-- ``added_on``: device timestamp
+- ``url``
+- ``title``
+- ``added_by``
+- ``added_on``
 
 The POST response body is the newly created record.
 
