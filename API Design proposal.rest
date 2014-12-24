@@ -215,7 +215,7 @@ Authentication
 OAuth token
 -----------
 
-In your requests, use the OAuth token with this header:
+Use the OAuth token with this header:
 
 ::
 
