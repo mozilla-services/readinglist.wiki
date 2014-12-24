@@ -141,7 +141,7 @@ Filtering
 Range filtering
 :::::::::::::::
 
-`Modified-Since_filtering`_
+`See Modified-Since filtering <https://github.com/mozilla-services/readinglist/wiki/API-Design-proposal#modified-since-filtering>`_
 
 Sorting
 :::::::
