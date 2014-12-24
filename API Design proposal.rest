@@ -304,14 +304,9 @@ The DELETE response body is a JSON mapping with a ``deleted`` attribute::
 Validation errors
 -----------------
 
-::
+A formalism has yet to be found, in order to provide details about batch operations errors, especially regarding validation (*e.g. 8th article has invalid URL*).
 
-    {
-        "title": "Title must be a string",
-        "url": "URL is invalid",
-    }
-
-See `Error responses`_ for more details about errors.
+See `Error responses`_ for general details about errors.
 
 Timestamp header
 ================
