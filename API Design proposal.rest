@@ -210,6 +210,7 @@ OAuth token
 In your requests, use the OAuth token with this header:
 
 ::
+
     Authorization: Bearer <oauth_token>
 
 Obtain the token
@@ -219,7 +220,8 @@ Obtain the token
 * After submitting the credentials on FxA content server, it will be redirect
   to ``/v1/fxa-oauth/token``, which provides the OAuth token in a JSON object.
 
-.. code-block:: javascript
+::
+
     {
         "token": "oihyvuh-fefe-ldpieo98963fyhrn"
     }
