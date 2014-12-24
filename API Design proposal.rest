@@ -15,9 +15,9 @@ Data model
 +--------------------+------------+----------------------------------+
 | ``last_modified``  | Timestamp  | server timestamp                 |
 +--------------------+------------+----------------------------------+
-| ``given_url``      | URL        |                                  |
+| ``url``            | URL        |                                  |
 +--------------------+------------+----------------------------------+
-| ``given_title``    | String(255)|                                  |
+| ``title``          | String(255)|                                  |
 +--------------------+------------+----------------------------------+
 | ``resolved_url``   | URL        |                                  |
 +--------------------+------------+----------------------------------+
@@ -127,8 +127,8 @@ POST /articles
 Used to create an article on the server. The POST body is a JSON
 mapping containing:
 
-- ``given_url``
-- ``given_title``
+- ``url``
+- ``title``
 - ``added_by``: name of device (through Header ? User-Agent ? Session ?)
 - ``added_on``: device timestamp
 
@@ -147,8 +147,8 @@ The POST response is the newly created record.
 For v1, the server will assign default values to the following attributes:
 
 - ``id``: *uuid*
-- ``resolved_url``: ``given_url``
-- ``resolved_title``: ``given_title``
+- ``resolved_url``: ``url``
+- ``resolved_title``: ``title``
 - ``excerpt``: empty text
 - ``status``: 0-OK
 - ``favorite``: false
@@ -195,7 +195,7 @@ The PATCH|POST response is the modified record (full).
 
 **Modifiable fields**
 
-- ``given_title``
+- ``title``
 - ``excerpt``
 - ``favorite``
 - ``unread``
