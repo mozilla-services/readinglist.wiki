@@ -66,7 +66,7 @@ The returned value is a json mapping containing:
     - **per_page**: number of items per page
     - **page**: current page
 
-`See all article attributes <https://github.com/mozilla-services/readinglist/issues/5>`_
+`See all article attributes <https://github.com/mozilla-services/readinglist/wiki/API-Design-proposal#data-model>`_
 
 Pagination
 ::::::::::
