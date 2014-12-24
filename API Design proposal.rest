@@ -6,8 +6,7 @@ Reading list is a service that help to synchronize articles url in between devic
 Data model
 ==========
 
-Articles
---------
+**Articles**
 
 +--------------------+------------+----------------------------------+
 | Attribute          | Type       | Comment                          |
