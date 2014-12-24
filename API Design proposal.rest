@@ -127,16 +127,14 @@ POST /articles
 Used to create an article on the server. The POST body is a JSON
 mapping containing:
 
-Mandatory
-:::::::::
-
 - ``given_url``
 - ``given_title``
 - ``added_by``: name of device (through Header ? User-Agent ? Session ?)
 - ``added_on``: device timestamp
 
-Optional
-::::::::
+The POST response is the newly created record.
+
+**Optional**
 
 - ``excerpt``
 - ``favorite``
@@ -144,11 +142,11 @@ Optional
 - ``status``
 - ``is_article``
 
-Default
-:::::::
+**Default**
 
 For v1, the server will assign default values to the following attributes:
 
+- ``id``: *uuid*
 - ``resolved_url``: ``given_url``
 - ``resolved_title``: ``given_title``
 - ``excerpt``: empty text
@@ -183,6 +181,8 @@ DELETE /articles/<id>
 
 Delete a specific article by its id.
 
+The DELETE response is the record that was deleted.
+
 PATCH|POST /articles/<id>
 -------------------------
 
@@ -191,8 +191,9 @@ PATCH|POST /articles/<id>
 Modify a specific article by its id. The PATCH body is a JSON
 mapping containing a subset of articles fields.
 
-Optional
-::::::::
+The DELETE response is the record that was deleted.
+
+**Modifiable fields**
 
 - ``given_title``
 - ``excerpt``
