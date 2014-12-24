@@ -141,8 +141,7 @@ Filtering
 Range filtering
 :::::::::::::::
 
-Using ``If-Range`` header, the list filtered with regards to the ``last_modified`` attribute.
-
+`Modified-Since_filtering`_
 
 Sorting
 :::::::
@@ -342,8 +341,8 @@ The ``Timestamp`` header will be included with all “200” and “401” respo
 
     Timestamp: 1419433186
 
-Last-Modified filtering
-=======================
+Modified-Since filtering
+========================
 
 A ``Modified-Since`` header can be added to requests on collection endpoints, to only fetch the modified items since this timestamp (server).
 
