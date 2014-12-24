@@ -172,14 +172,14 @@ POST /articles
 Used to create an article on the server. The POST body is a JSON
 mapping containing:
 
-- ``url``
-- ``title``
-- ``added_by``: name of device (through Header ? User-Agent ? Session ?)
+- ``url``: (*valid*)
+- ``title``: (*1 char. min.*)
+- ``added_by``: name of device (*1 char. min*)
 - ``added_on``: device timestamp
 
-The POST response is the newly created record.
+The POST response body is the newly created record.
 
-**Optional**
+**Optional in POST**
 
 - ``excerpt``
 - ``favorite``
@@ -211,6 +211,9 @@ For v2, the server will fetch the content, and assign the following attributes w
 - ``resolved_title``: The fetched page's title (content of <title>)
 - ``excerpt``: The first 200 words of the article
 - ``word_count``: Total word count of the article
+
+:note:
+    The device name could be provided through header instead ? User-Agent ? Session ?
 
 GET /articles/<id>
 ------------------
@@ -257,6 +260,8 @@ The PATCH response is the modified record (full).
 Batch operations
 ================
 
+**Requires an FxA Oauth authentication**
+
 Creation
 --------
 
@@ -267,12 +272,17 @@ With POST ``/articles``, if the POST body is a JSON list, each item will be vali
          {"title": "website2", ...},
      ]
 
-The response will also be a list::
+The POST response body is a JSON mapping with a ``created`` attribute:
 
-     [
-         {"id": "id1", "title": "website1", ...},
-         {"id": "id2", "title": "website2", ...},
-     ]
+::
+
+     {
+         "created": [
+             {"id": "id1", "title": "website1", ...},
+             {"id": "id2", "title": "website2", ...}
+         ]
+    }
+
 
 Update
 ------
