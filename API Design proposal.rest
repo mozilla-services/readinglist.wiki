@@ -1,10 +1,13 @@
+Description
+-----------
+
 Reading list is a service that help to synchronize articles url in between device of the same person.
 
 Data model
-==========
+----------
 
 Articles
---------
+::::::::
 
 +--------------------+------------+----------------------------------+
 | Attribute          | Type       | Comment                          |
