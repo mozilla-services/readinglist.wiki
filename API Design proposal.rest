@@ -325,7 +325,7 @@ The ``Timestamp`` header will be included with all “200” and “401” respo
 Last-Modified filtering
 =======================
 
-A ``Modified-Since`` header can be added to requests on collection endpoints, to fetch only modified items  since this timestamp (server).
+A ``Modified-Since`` header can be added to requests on collection endpoints, to only fetch the modified items since this timestamp (server).
 
 We will use the ``last_modified`` attribute on articles to accomplish this.
 
