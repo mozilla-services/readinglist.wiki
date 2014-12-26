@@ -3,13 +3,10 @@ Description
 
 *Reading list* is a service that help to synchronize articles between devices.
 
-.. contents::
+.. contents:: :depth: 2
 
 Authentication
 ==============
-
-OAuth token
------------
 
 Use the OAuth token with this header:
 
@@ -25,8 +22,7 @@ Use the OAuth token with this header:
     token by FxA user id.
 
 
-Obtain the token
-::::::::::::::::
+**Obtain the token**
 
 * Navigate the client to ``/v1/fxa-oauth/login``, a session cookie will be set, and it will be redirected to login form on FxA content server
 * After submitting the form of credentials, the client will be redirect
@@ -39,8 +35,7 @@ Obtain the token
         "token": "oihyvuh-fefe-ldpieo98963fyhrn"
     }
 
-Reading list scope
-::::::::::::::::::
+**Reading list scope**
 
 The *reading list* API will eventually have to handle a dedicated scope (e.g.
 ``readinglist``, ``readinglist:read``, ``readinglist:write``).
