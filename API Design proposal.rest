@@ -387,6 +387,7 @@ The POST body is a list, each item is a JSON mapping representing a request, wit
 - ``headers``: (*optional*), otherwise take those of batch request
 
 ::
+
     [
       {
         "method" : "PATCH",
@@ -411,6 +412,7 @@ The POST body is a list, each item is a JSON mapping representing a request, wit
 The response body is a list of all responses (*in the same order*):
 
 ::
+
     [
       {
         "path" : "/articles/409",
