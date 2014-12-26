@@ -1,7 +1,9 @@
 Description
 ===========
 
-Reading list is a service that help to synchronize articles between devices.
+*Reading list* is a service that help to synchronize articles between devices.
+
+.. contents::
 
 Authentication
 ==============
@@ -15,18 +17,38 @@ Use the OAuth token with this header:
 
     Authorization: Bearer <oauth_token>
 
+:note:
+    This approach is straightforward, but implies the *reading list* API to
+    check the token on the FxA server at each request.
+
+    This could be avoided using Hawk, which would instead associate an encryption
+    token by FxA user id.
+
+
 Obtain the token
 ::::::::::::::::
 
 * Navigate the client to ``/v1/fxa-oauth/login``, a session cookie will be set, and it will be redirected to login form on FxA content server
-* After submitting the credentials, it will be redirect
-  to ``/v1/fxa-oauth/token``, which validates the session and provides the OAuth token in a JSON object.
+* After submitting the form of credentials, the client will be redirect
+  to ``/v1/fxa-oauth/token``, which validates the session and provides
+  the OAuth token in a JSON object:
 
 ::
 
     {
         "token": "oihyvuh-fefe-ldpieo98963fyhrn"
     }
+
+Reading list scope
+::::::::::::::::::
+
+The *reading list* API will eventually have to handle a dedicated scope (e.g.
+``readinglist``, ``readinglist:read``, ``readinglist:write``).
+
+So far the FxA server only handles the ``profile`` scope.
+
+See https://github.com/mozilla-services/readinglist/issues/16.
+
 
 Data model
 ==========
@@ -79,35 +101,35 @@ API
 GET /
 -----
 
-The returned value is a json mapping containing:
+The returned value is a JSON mapping containing:
 
-- ``hello``: the name of the service (``"readinglist"``)
+- ``hello``: the name of the service (``"reading list"``)
 - ``version``: complete version (``"X.Y.Z"``)
 - ``url``: absolute URI of the API (*can be used by client to build URIs*)
 - ``eos``: date of end of support in ISO 8601 format (``"yyyy-mm-dd"``, null if unknown)
 
+
 GET /__heartbeat__
 ------------------
 
-Return the status of each readinglist's services.
+Return the status of each *reading list*'s services. The returned value is a JSON mapping containing:
 
-::
-
-    {"database": true}
+- ``database`` true if operationnal
 
 Return ``200`` if eveything is all right and ``503`` if something doesn't work.
+
 
 GET /articles
 -------------
 
 **Requires an FxA Oauth authentication**
 
-Returns all articles of a given user.
+Returns all articles of the current user.
 
-The returned value is a json mapping containing:
+The returned value is a JSON mapping containing:
 
 - ``items``: the list of articles
-- ``meta``: a json mapping containing:
+- ``meta``: a JSON mapping containing:
     - ``total``: number of items total
     - ``per_page``: number of items per page
     - ``page``: current page
@@ -151,11 +173,6 @@ Sorting
 :note:
     Will return an error if an attribute is unknown.
 
-Combining all parameters
-::::::::::::::::::::::::
-
-* ``/articles?sort=-last_modified&page=1&per_page=20``
-
 List of available url parameters
 ::::::::::::::::::::::::::::::::
 
@@ -163,6 +180,12 @@ List of available url parameters
 - ``per_page``: int
 - ``sort``: list
 - ``<attribute name>``: filter by value(s)
+
+Combining all parameters
+::::::::::::::::::::::::
+
+* ``/articles?sort=-last_modified&page=1&per_page=20``
+
 
 POST /articles
 --------------
@@ -177,9 +200,13 @@ mapping containing:
 - ``added_by``
 - ``added_on``
 
-The POST response body is the newly created record.
+:note:
+    The device name (``added_by``) could be provided through a ``Device-Name`` header instead ?
+    ``User-Agent`` ? Session variable ?
 
-**Optional in POST**
+The POST response body is the newly created record, if all posted values are valid. Additionnal optional attributes can also be specified:
+
+**Optional values**
 
 - ``excerpt``
 - ``favorite``
@@ -187,7 +214,7 @@ The POST response body is the newly created record.
 - ``status``
 - ``is_article``
 
-**Default**
+**Auto default values**
 
 For v1, the server will assign default values to the following attributes:
 
@@ -212,8 +239,6 @@ For v2, the server will fetch the content, and assign the following attributes w
 - ``excerpt``: The first 200 words of the article
 - ``word_count``: Total word count of the article
 
-:note:
-    The device name could be provided through header instead ? User-Agent ? Session ?
 
 GET /articles/<id>
 ------------------
@@ -257,15 +282,16 @@ The PATCH response is the modified record (full).
     If ``unread`` is change back to true, ``mark_read_by`` and ``mark_read_on``
     are changed automatically to null.
 
-Batch operations
-================
+
+Batch operations (proposal 1)
+=============================
 
 **Requires an FxA Oauth authentication**
 
 Creation
 --------
 
-With POST ``/articles``, if the POST body is a JSON list, each item will be validated and created::
+With POST on ``/articles``, if the body is a JSON list, each item will be validated and created::
 
      [
          {"title": "website1", ...},
@@ -282,7 +308,6 @@ The POST response body is a JSON mapping with a ``created`` attribute:
              {"id": "id2", "title": "website2", ...}
          ]
     }
-
 
 Update
 ------
@@ -338,9 +363,95 @@ The DELETE response body is a JSON mapping with a ``deleted`` attribute::
 Validation errors
 -----------------
 
-A formalism has yet to be found, in order to provide details about batch operations errors, especially regarding validation (*e.g. 8th article has invalid URL*).
+A formalism **has yet to be found**, in order to provide details about batch operations errors, especially regarding validation (*e.g. 8th article has invalid URL*).
 
 See `Error responses`_ for general details about errors.
+
+
+Pros & Cons
+-----------
+
+* This is a twist of REST principles
+* Can be tricky to handle for client, since it's a specific formalism
+* Presentation of validations errors is not obvious
+
+
+Batch operations (proposal 2)
+=============================
+
+**Requires an FxA Oauth authentication**
+
+POST /batch
+-----------
+
+The POST body is a list, each item is a JSON mapping representing a request, with the following attribute:
+
+- ``method``: HTTP verb
+- ``path``: URI
+- ``body``: a mapping
+- ``headers``: (*optional*), otherwise take those of batch request
+
+::
+    [
+      {
+        "method" : "PATCH",
+        "path" : "/articles/409",
+        "body" : {
+          "read_position" : 3477
+        }
+      },
+      {
+        "method" : "POST",
+        "path" : "/articles",
+        "body" : {
+          "title": "MoFo",
+          "url" : "http://mozilla.org"
+        },
+        "headers" : {
+          "Device-Name": "John iPad"
+        }
+      },
+    ]
+
+The response body is a list of all responses (*in the same order*):
+
+::
+    [
+      {
+        "path" : "/articles/409",
+        "status": 200,
+        "body" : {
+          "url": "...",
+          ...
+          "read_position" : 3477
+        },
+        "headers": {
+           "TimeStamp": 39767890,
+           ...
+        }
+      },
+      {
+        "path" : "/articles",
+        "status": 201,
+        "body" : {
+          "title": "MoFo",
+          "url" : "http://mozilla.org",
+          ...
+        },
+        "headers": {
+          ...
+        }
+      },
+    ]
+
+
+Pros & Cons
+-----------
+
+* This respects REST principles
+* This is easy for the client to handle, since it just has to pile up HTTP requests while offline
+* It looks to be a convention for several REST APIs (`Neo4J <http://neo4j.com/docs/milestone/rest-api-batch-ops.html>`_, `Facebook <https://developers.facebook.com/docs/graph-api/making-multiple-requests>`_, `Parse <https://parse.com/docs/rest#objects-batch>`_)
+
 
 Timestamp header
 ================
@@ -351,22 +462,17 @@ The ``Timestamp`` header will be included with all “200” and “401” respo
 
     Timestamp: 1419433186
 
+
 Modified-Since filtering
 ========================
 
-A ``Modified-Since`` header can be added to requests on collection endpoints, to only fetch the modified items since this timestamp (server).
+A ``Modified-Since`` header can be added to requests on collection endpoints, to only fetch the modified items since this timestamp (as seen by the server).
 
 The ``last_modified`` attribute of articles is used to accomplish this.
 
-The Accept-Modified-Since header
---------------------------------
+:note:
+    Any endpoint accepting ``Modified-Since`` header will have a ``Accept-Modified-Since: timestamp`` response header.
 
-Any endpoint accepting ``Modified-Since`` header will have a ``Accept-Modified-Since: timestamp`` response header.
-
-The Modified-Since header
--------------------------
-
-It should be the timestamp after which returned items have changed.
 
 Backoff indicators
 ==================
@@ -386,6 +492,7 @@ A ``Backoff`` header will be added when the server is under heavy load. It provi
 :note:
     In other implementations at Mozilla, there was ``X-Weave-Backoff`` and ``X-Backoff`` but the ``X-`` prefix for header `has been deprecated since <http://tools.ietf.org/html/rfc6648>`_.
 
+
 Retry-After indicators
 ======================
 
@@ -395,6 +502,7 @@ On a 5XX error, the ``Retry-After`` header is returned telling the client how ma
 
     Retry-After: 30
 
+
 Error responses
 ===============
 
@@ -402,15 +510,11 @@ Every response is JSON.
 
 If the HTTP status is not OK (<200 or >=400), the response contains a JSON mapping, with the following attributes:
 
-**Example error**::
-
-    {
-      "code": 400, // matches the HTTP status code
-      "errno": 101, // stable application-level error number
-      "error": "Bad Request", // string description of error type
-      "message": "Unknown client",
-      "info": "Link to documentation of the error."
-    }
+- ``code``: matches the HTTP status code
+- ``errno``: stable application-level error number
+- ``error``: string description of error type
+- ``message``: context information
+- ``info``: additionnal details
 
 +-------------+-------+------------------------------------------------+
 | status code | errno | description                                    |
@@ -422,6 +526,8 @@ If the HTTP status is not OK (<200 or >=400), the response contains a JSON mappi
 | 400         | 106   | request body was not valid JSON                |
 +-------------+-------+------------------------------------------------+
 | 400         | 107   | invalid request parameter                      |
++-------------+-------+------------------------------------------------+
+| 400         | 108   | missing request parameter                      |
 +-------------+-------+------------------------------------------------+
 | 400         | 108   | missing request parameter                      |
 +-------------+-------+------------------------------------------------+
@@ -441,6 +547,7 @@ If the HTTP status is not OK (<200 or >=400), the response contains a JSON mappi
 +-------------+-------+------------------------------------------------+
 | 503         | 201   | Service Temporary unavailable due to high load |
 +-------------+-------+------------------------------------------------+
+
 
 API versioning
 ==============
