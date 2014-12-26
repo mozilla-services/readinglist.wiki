@@ -1,6 +1,3 @@
-Description
-===========
-
 *Reading list* is a service that help to synchronize articles between devices.
 
 .. contents:: :depth: 2
