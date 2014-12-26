@@ -190,7 +190,6 @@ mapping containing:
 - ``url``
 - ``title``
 - ``added_by``
-- ``added_on``
 
 :note:
     The device name (``added_by``) could be provided through a ``Device-Name`` header instead ?
@@ -200,11 +199,16 @@ The POST response body is the newly created record, if all posted values are val
 
 **Optional values**
 
+- ``added_on``
 - ``excerpt``
 - ``favorite``
 - ``unread``
 - ``status``
 - ``is_article``
+
+**Validation**
+
+If the posted values are invalid (e.g. *added on is not an integer*) an error response is returned with status ``400``. `See details on error responses <https://github.com/mozilla-services/readinglist/wiki/API-Design-proposal#error-responses>`_.
 
 **Auto default values**
 
@@ -504,11 +508,28 @@ Every response is JSON.
 
 If the HTTP status is not OK (<200 or >=400), the response contains a JSON mapping, with the following attributes:
 
-- ``code``: matches the HTTP status code
-- ``errno``: stable application-level error number
-- ``error``: string description of error type
-- ``message``: context information
-- ``info``: additionnal details
+- ``code``: matches the HTTP status code (e.g ``400``)
+- ``errno``: stable application-level error number (e.g. ``109``)
+- ``error``: string description of error type (e.g. ``"Bad request"``)
+- ``message``: context information (e.g. ``"Invalid request parameters"``)
+- ``info``: additionnal details (e.g. URL to error details)
+- ``validation``: optionnal information on invalid posted data
+
+**Example response**
+
+::
+
+    {
+        "code": 400,
+        "errno": 109,
+        "error": "Bad Request",
+        "message": "Invalid request parameter",
+        "info": "https://server/docs/api.html#errors",
+        "validation": {
+            "keys": ["token"],
+            "source": "payload"
+        }
+    }
 
 +-------------+-------+------------------------------------------------+
 | status code | errno | description                                    |
