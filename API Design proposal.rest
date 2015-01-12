@@ -275,7 +275,10 @@ The PATCH response is the modified record (full).
     ``last_modified`` is updated to the current server timestamp.
 
 :note:
-    If ``unread`` is change back to true, ``mark_read_by`` and ``mark_read_on``
+    If ``unread`` is changed to false, ``marked_read_on`` is updated to current server timestamp.
+
+:note:
+    If ``unread`` is changed back to true, ``marked_read_by`` and ``marked_read_on``
     are changed automatically to null.
 
 
