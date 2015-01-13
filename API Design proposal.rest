@@ -22,10 +22,10 @@ Use the OAuth token with this header:
 
 **Obtain the token**
 
-* Navigate the client to ``/v1/fxa-oauth/login``, a session cookie will be set, and it will be redirected to login form on FxA content server
-* After submitting the form of credentials, the client will be redirect
-  to ``/v1/fxa-oauth/token``, which validates the session and provides
-  the OAuth token in a JSON object:
+* Navigate the client to ``/v1/fxa-oauth/login``. There, a session cookie will be set, and the client will be redirected to a login form on the FxA content server
+* After submitting the credentials on the login page, the client will be redirected
+  to ``/v1/fxa-oauth/token``, where its session will be validated. Then, an OAuth token
+  will be returned inside a JSON object:
 
 ::
 
@@ -35,8 +35,9 @@ Use the OAuth token with this header:
 
 **Reading list scope**
 
-The *reading list* API will eventually have to handle a dedicated scope (e.g.
-``readinglist``, ``readinglist:read``, ``readinglist:write``).
+The *reading list* API will eventually have to handle a dedicated OAuth scope (e.g.
+``readinglist``, ``readinglist:read``, ``readinglist:write``). This will help users
+to delegate access to the readinglist to third party apps
 
 So far the FxA server only handles the ``profile`` scope.
 
@@ -98,24 +99,24 @@ The returned value is a JSON mapping containing:
 
 - ``hello``: the name of the service (``"reading list"``)
 - ``version``: complete version (``"X.Y.Z"``)
-- ``url``: absolute URI of the API (*can be used by client to build URIs*)
+- ``url``: absolute URI (without a trailing slash) of the API (*can be used by client to build URIs*)
 - ``eos``: date of end of support in ISO 8601 format (``"yyyy-mm-dd"``, null if unknown)
 
 
 GET /__heartbeat__
 ------------------
 
-Return the status of each *reading list*'s services. The returned value is a JSON mapping containing:
+Return the status of each service the *reading list* depends on. The returned value is a JSON mapping containing:
 
-- ``database`` true if operationnal
+- ``database`` true if operational
 
-Return ``200`` if eveything is all right and ``503`` if something doesn't work.
+Return ``200`` if the connection with each service is working properly and ``503`` if something doesn't work.
 
 
 GET /articles
 -------------
 
-**Requires an FxA Oauth authentication**
+**Requires an FxA OAuth authentication**
 
 Returns all articles of the current user.
 
@@ -166,7 +167,7 @@ Sorting
 :note:
     Will return an error if an attribute is unknown.
 
-List of available url parameters
+List of available URL parameters
 ::::::::::::::::::::::::::::::::
 
 - ``page``: int
@@ -183,7 +184,7 @@ Combining all parameters
 POST /articles
 --------------
 
-**Requires an FxA Oauth authentication**
+**Requires an FxA OAuth authentication**
 
 Used to create an article on the server. The POST body is a JSON
 mapping containing:
@@ -196,7 +197,7 @@ mapping containing:
     The device name (``added_by``) could be provided through a ``Device-Name`` header instead ?
     ``User-Agent`` ? Session variable ?
 
-The POST response body is the newly created record, if all posted values are valid. Additionnal optional attributes can also be specified:
+The POST response body is the newly created record, if all posted values are valid. Additional optional attributes can also be specified:
 
 **Optional values**
 
@@ -209,7 +210,7 @@ The POST response body is the newly created record, if all posted values are val
 
 **Validation**
 
-If the posted values are invalid (e.g. *added on is not an integer*) an error response is returned with status ``400``. `See details on error responses <https://github.com/mozilla-services/readinglist/wiki/API-Design-proposal#error-responses>`_.
+If the posted values are invalid (e.g. *added_on is not an integer*) an error response is returned with status ``400``. `See details on error responses <https://github.com/mozilla-services/readinglist/wiki/API-Design-proposal#error-responses>`_.
 
 **Auto default values**
 
@@ -231,7 +232,7 @@ For v1, the server will assign default values to the following attributes:
 
 For v2, the server will fetch the content, and assign the following attributes with actual values:
 
-- ``resolved_url``: the final URL obtain after all redirections resolved
+- ``resolved_url``: the final URL obtained after all redirections resolved
 - ``resolved_title``: The fetched page's title (content of <title>)
 - ``excerpt``: The first 200 words of the article
 - ``word_count``: Total word count of the article
@@ -240,14 +241,14 @@ For v2, the server will fetch the content, and assign the following attributes w
 GET /articles/<id>
 ------------------
 
-**Requires an FxA Oauth authentication**
+**Requires an FxA OAuth authentication**
 
 Returns a specific article by its id.
 
 DELETE /articles/<id>
 ---------------------
 
-**Requires an FxA Oauth authentication**
+**Requires an FxA OAuth authentication**
 
 Delete a specific article by its id.
 
@@ -256,7 +257,7 @@ The DELETE response is the record that was deleted.
 PATCH /articles/<id>
 --------------------
 
-**Requires an FxA Oauth authentication**
+**Requires an FxA OAuth authentication**
 
 Modify a specific article by its id. The PATCH body is a JSON
 mapping containing a subset of articles fields.
@@ -276,22 +277,14 @@ The PATCH response is the modified record (full).
     ``last_modified`` is updated to the current server timestamp.
 
 :note:
-    If ``unread`` is changed to false, ``marked_read_on`` and ``marked_read_by`` are expected to
-    be provided.
-
-:note:
-    If ``unread`` was already false, ``marked_read_on`` and ``marked_read_by`` are not updated with
-    provided values.
-
-:note:
-    If ``unread`` is changed back to true, ``marked_read_by`` and ``marked_read_on``
+    If ``unread`` is changed to true, ``marked_read_by`` and ``marked_read_on``
     are changed automatically to null.
 
 
 Batch operations (proposal 1)
 =============================
 
-**Requires an FxA Oauth authentication**
+**Requires an FxA OAuth authentication**
 
 Creation
 --------
@@ -384,7 +377,7 @@ Pros & Cons
 Batch operations (proposal 2)
 =============================
 
-**Requires an FxA Oauth authentication**
+**Requires an FxA OAuth authentication**
 
 POST /batch
 -----------
@@ -484,14 +477,14 @@ The ``last_modified`` attribute of articles is used to accomplish this.
 Backoff indicators
 ==================
 
-A ``Backoff`` header will be added when the server is under heavy load. It provides a number of seconds during which the client should avoid doing unnecessary requests.
+A ``Backoff`` header will be added to the responses when the server is under heavy load. It provides the client with a number of seconds during which it should avoid doing unnecessary requests.
 
 ::
 
     Backoff: 30
 
 :note:
-    The back-off time is configurable.
+    The back-off time is configurable on the server.
 
 :note:
     This feature could be handled by `videur <https://github.com/mozilla/videur>`_
@@ -521,8 +514,8 @@ If the HTTP status is not OK (<200 or >=400), the response contains a JSON mappi
 - ``errno``: stable application-level error number (e.g. ``109``)
 - ``error``: string description of error type (e.g. ``"Bad request"``)
 - ``message``: context information (e.g. ``"Invalid request parameters"``)
-- ``info``: additionnal details (e.g. URL to error details)
-- ``validation``: optionnal information on invalid posted data
+- ``info``: additional details (e.g. URL to error details)
+- ``validation``: optional information on invalid posted data
 
 **Example response**
 
@@ -559,7 +552,7 @@ If the HTTP status is not OK (<200 or >=400), the response contains a JSON mappi
 +-------------+-------+------------------------------------------------+
 | 401         | 111   | Missing Token                                  |
 +-------------+-------+------------------------------------------------+
-| 403         | 121   | Ressource's access forbidden for this user     |
+| 403         | 121   | Resource's access forbidden for this user      |
 +-------------+-------+------------------------------------------------+
 | 411         | 112   | Content-Length header was not provided         |
 +-------------+-------+------------------------------------------------+
@@ -580,7 +573,8 @@ The API versioning is based on the application version deployed. It follows `sem
 
 During development the server will be 0.X.X, the server endpoint will be prefixed by ``/v0``.
 
-Each API change will imply the major version number to be incremented.
+Each non retro-compatible API change will imply the major version number to be incremented. 
+Everything will be made to avoind retro incompatible changes.
 
 The ``/`` endpoint will redirect to the last API version.
 
@@ -588,5 +582,4 @@ Deprecation
 -----------
 
 A track of the client version will be kept to know after which date each old version can be shutdown.
-
-Everything will be made to keep endpoint working cross API version. The date of the end of support is provided in the API root URL (e.g. ``/v0``)
+The date of the end of support is provided in the API root URL (e.g. ``/v0``)
