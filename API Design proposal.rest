@@ -1,4 +1,5 @@
-*Reading list* is a service that help to synchronize articles between devices.
+*Reading list* is a service to keep track of a list of articles to read.
+The global aim is to synchronize articles between devices.
 
 .. contents:: :depth: 2
 
