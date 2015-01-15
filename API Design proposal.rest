@@ -129,7 +129,8 @@ The returned value is a JSON mapping containing:
 `See all article attributes <https://github.com/mozilla-services/readinglist/wiki/API-Design-proposal#data-model>`_
 
 A header ``Last-modified`` will provide the timestamp of the latest modification
-on the collection (including deletions).
+on the collection (including deletions). It is likely to be used by client to provide
+``If-Modified-Since`` or ``If-Unmodified-Since`` headers in subsequent requests.
 
 
 Filtering
