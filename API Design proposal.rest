@@ -125,39 +125,88 @@ The returned value is a JSON mapping containing:
 - ``items``: the list of articles
 - ``meta``: a JSON mapping containing:
     - ``total``: number of items total
-    - ``per_page``: number of items per page
-    - ``page``: current page
 
 `See all article attributes <https://github.com/mozilla-services/readinglist/wiki/API-Design-proposal#data-model>`_
 
-Pagination
-::::::::::
+A header ``Last-modified`` will provide the timestamp of the latest modification
+on the collection (including deletions).
 
-* ``/articles?page=1&per_page=20``
 
 Filtering
 :::::::::
 
 **Single value**
 
-* ``/articles?status=unread``
+* ``/articles?unread=true``
 
 **Multiple values**
 
-* ``/articles?status=read,archived``
+* ``/articles?status=1,2``
 
+**Minimum and maxium**
+
+Prefix attribute name with ``min_`` or ``max_``:
+
+* ``/articles?min_word_count=4000``
+
+:note:
+    The lower and upper bounds are inclusive (*i.e equivalent to greater or equal*).
+
+**Exclude**
+
+Prefix attribute name with ``not_``:
+
+* ``/articles?not_status=0``
 
 :note:
     Will return an error if an attribute is unknown.
 
+
+Polling for changes
+:::::::::::::::::::
+
+The ``_since`` parameter is provided as an alias for ``min_last_modified``.
+
+* ``/articles?_since=123456``
+
+The new value of the collection lastest modification is provided in headers (see above).
+
+If the request header ``If-Modified-Since`` is provided, and if the collection has not
+suffered changes meanwhile, a **304 Not Modified** is returned.
+
+
+Pagination
+::::::::::
+
+Paging is performed through ``_limit`` and ``_offset`` parameters.
+
+Client should begin by issuing a **GET /articles?_limit=<LIMIT>** request, which
+will return up to *<LIMIT>* items. If there were additional items matching the
+query, the response will include an ``Next-Offset`` header to let subsequent
+requests skip over the items that were just returned.
+
+To fetch additional items, repeat the request using the value from ``Next-Offset``
+as the ``_offset`` parameter. If the response includes a new ``Next-Offset`` value,
+then there are yet more items to be fetched and the process should be repeated;
+if it does not then all available items have been returned.
+
+To guard against other clients making concurrent changes to the collection, this
+technique should always be combined with the ``If-Unmodified-Since`` header.
+
+* ``/articles?_limit=100&_offset=222``
+
 :note:
-    Relevance of this is currently under discussion. See https://github.com/mozilla-services/readinglist/issues/14
+    Provide the timestamp value obtained from the ``Last-Modified`` response header
+    on the collection.
 
+:note:
+    Will return a **412 Precondition failed** if a modification has occured since
+    the first pagination call. Pagination can be *resumed* after having polled
+    the collection for changes and obtained the last modified value (see above).
 
-Range filtering
-:::::::::::::::
+:note:
+    Will return an error if ``If-Unmodified-Since`` is not provided.
 
-`See Modified-Since filtering <https://github.com/mozilla-services/readinglist/wiki/API-Design-proposal#modified-since-filtering>`_
 
 Sorting
 :::::::
@@ -165,20 +214,25 @@ Sorting
 * ``/articles?sort=-last_modified,title``
 
 :note:
+    Articles will be ordered by ``-stored_on`` by default.
+
+:note:
     Will return an error if an attribute is unknown.
+
 
 List of available URL parameters
 ::::::::::::::::::::::::::::::::
 
-- ``page``: int
-- ``per_page``: int
-- ``sort``: list
-- ``<attribute name>``: filter by value(s)
+- ``<prefix?><attribute name>``: filter by value(s)
+- ``_since``: polling changes
+- ``_sort``: order list
+- ``_limit``: pagination max size
+- ``_offset``: pagination continuation
 
 Combining all parameters
 ::::::::::::::::::::::::
 
-* ``/articles?sort=-last_modified&page=1&per_page=20``
+* ``/articles?_sort=-last_modified&_offset=142&_limit=100``
 
 
 POST /articles
@@ -245,6 +299,13 @@ GET /articles/<id>
 
 Returns a specific article by its id.
 
+For convenience and consistency, a header ``Last-modified`` will also repeat the
+value of ``last_modified``.
+
+If the request header ``If-Modified-Since`` is provided, and if the record has not
+changed meanwhile, a **304 Not Modified** is returned.
+
+
 DELETE /articles/<id>
 ---------------------
 
@@ -253,6 +314,29 @@ DELETE /articles/<id>
 Delete a specific article by its id.
 
 The DELETE response is the record that was deleted.
+
+
+If the request header ``If-Unmodified-Since`` is provided, and if the record has
+changed meanwhile, a **412 Precondition failed** error is returned.
+
+
+PUT /articles/<id>
+------------------
+
+**Requires an FxA OAuth authentication**
+
+Replace a specific article by its id. The PUT body is a JSON
+mapping containing at least:
+
+- ``url``
+- ``title``
+- ``added_by``
+
+The PUT response is the modified record (full).
+
+If the request header ``If-Unmodified-Since`` is provided, and if the record has
+changed meanwhile, a **412 Precondition failed** error is returned.
+
 
 PATCH /articles/<id>
 --------------------
@@ -273,6 +357,11 @@ The PATCH response is the modified record (full).
 - ``status``
 - ``is_article``
 
+
+If the request header ``If-Unmodified-Since`` is provided, and if the record has
+changed meanwhile, a **412 Precondition failed** error is returned.
+
+
 :note:
     ``last_modified`` is updated to the current server timestamp.
 
@@ -287,101 +376,8 @@ The PATCH response is the modified record (full).
     are changed automatically to null.
 
 
-Batch operations (proposal 1)
-=============================
-
-**Requires an FxA OAuth authentication**
-
-Creation
---------
-
-With POST on ``/articles``, if the body is a JSON list, each item will be validated and created::
-
-     [
-         {"title": "website1", ...},
-         {"title": "website2", ...},
-     ]
-
-The POST response body is a JSON mapping with a ``created`` attribute:
-
-::
-
-     {
-         "created": [
-             {"id": "id1", "title": "website1", ...},
-             {"id": "id2", "title": "website2", ...}
-         ]
-    }
-
-Update
-------
-
-Update multiple articles at once with a PATCH on ``/articles``.
-
-The PATCH request body is list of articles::
-
-     [
-         {"id": "id1", "title": "website1", ...},
-         {"id": "id2", "title": "website2", ...},
-     ]
-
-The PATCH response body is a JSON mapping with a ``updated`` attribute::
-
-    {
-         "updated": [
-             {"id": "id1", "title": "website1", ...},
-             {"id": "id2", "title": "website2", ...},
-         ]
-    }
-
-Handling deleted articles
-:::::::::::::::::::::::::
-
-In case one of the articles does not exist anymore, it will be returned among deleted in the response.
-
-::
-
-    DELETE /articles/id3
-    < 200 OK
-
-    PATCH /articles
-    > [{"id": "id3", "state": "archived"}, {"id": "id1", "title": "blah"}]
-    < 200 OK
-    < {"updated": ["id1"], "deleted": ["id3"]}
-
-Delete
-------
-
-Delete multiple articles with a DELETE on ``/articles``. 
-
-The DELETE request body is a JSON with a list of ids::
-
-    ["id1", "id2"]
-
-The DELETE response body is a JSON mapping with a ``deleted`` attribute::
-
-    {
-         "deleted": ["id1", "id2"]
-    }
-
-Validation errors
------------------
-
-A formalism **has yet to be found**, in order to provide details about batch operations errors, especially regarding validation (*e.g. 8th article has invalid URL*).
-
-See `Error responses`_ for general details about errors.
-
-
-Pros & Cons
------------
-
-* This is a twist of REST principles
-* Can be tricky to handle for client, since it's a specific formalism
-* Presentation of validations errors is not obvious
-
-
-Batch operations (proposal 2)
-=============================
+Batch operations
+================
 
 **Requires an FxA OAuth authentication**
 
@@ -467,17 +463,6 @@ The ``Timestamp`` header will be included with all “200” and “401” respo
 ::
 
     Timestamp: 1419433186
-
-
-Modified-Since filtering
-========================
-
-A ``Modified-Since`` header can be added to requests on collection endpoints, to only fetch the modified items since this timestamp (as seen by the server).
-
-The ``last_modified`` attribute of articles is used to accomplish this.
-
-:note:
-    Any endpoint accepting ``Modified-Since`` header will have a ``Accept-Modified-Since: timestamp`` response header.
 
 
 Backoff indicators
@@ -579,7 +564,7 @@ The API versioning is based on the application version deployed. It follows `sem
 
 During development the server will be 0.X.X, the server endpoint will be prefixed by ``/v0``.
 
-Each non retro-compatible API change will imply the major version number to be incremented. 
+Each non retro-compatible API change will imply the major version number to be incremented.
 Everything will be made to avoind retro incompatible changes.
 
 The ``/`` endpoint will redirect to the last API version.
