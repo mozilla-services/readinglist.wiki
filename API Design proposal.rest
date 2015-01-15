@@ -162,6 +162,20 @@ Prefix attribute name with ``not_``:
 :note:
     Will return an error if an attribute is unknown.
 
+:note:
+    The ``Last-Modified`` response header will always be the same as the unfiltered collection.
+
+Sorting
+:::::::
+
+* ``/articles?sort=-last_modified,title``
+
+:note:
+    Articles will be ordered by ``-stored_on`` by default (i.e. by age).
+
+:note:
+    Will return an error if an attribute is unknown.
+
 
 Polling for changes
 :::::::::::::::::::
@@ -173,7 +187,7 @@ The ``_since`` parameter is provided as an alias for ``min_last_modified``.
 The new value of the collection lastest modification is provided in headers (see above).
 
 If the request header ``If-Modified-Since`` is provided, and if the collection has not
-suffered changes meanwhile, a **304 Not Modified** is returned.
+suffered changes meanwhile, a **304 Not Modified** response is returned.
 
 
 Pagination
@@ -186,40 +200,29 @@ will return up to *<LIMIT>* items. If there were additional items matching the
 query, the response will include an ``Next-Offset`` header to let subsequent
 requests skip over the items that were just returned.
 
-To fetch additional items, repeat the request using the value from ``Next-Offset``
+To fetch additional items, the request is repeated using the value from ``Next-Offset``
 as the ``_offset`` parameter. If the response includes a new ``Next-Offset`` value,
 then there are yet more items to be fetched and the process should be repeated;
 if it does not then all available items have been returned.
 
+* ``/articles?_limit=100&_offset=222``
+
 To guard against other clients making concurrent changes to the collection, this
 technique should always be combined with the ``If-Unmodified-Since`` header.
 
-* ``/articles?_limit=100&_offset=222``
-
 :note:
-    Provide the timestamp value obtained from the ``Last-Modified`` response header
-    on the collection.
-
-:note:
-    Will return a **412 Precondition failed** if a modification has occured since
+    Will return a **412 Precondition failed** error if a modification has occured since
     the first pagination call. Pagination can be *resumed* after having polled
-    the collection for changes and obtained the last modified value (see above).
+    the collection for changes and obtained the new last modified value (see above).
+
+    The last modified timestamp is checked against the whole collection, even if the paginated list is filtered.
 
 :note:
     Will return an error if ``If-Unmodified-Since`` is not provided.
 
-
-Sorting
-:::::::
-
-* ``/articles?sort=-last_modified,title``
-
 :note:
-    Articles will be ordered by ``-stored_on`` by default.
-
-:note:
-    Will return an error if an attribute is unknown.
-
+    Will return an error if limit and offset have invalid values (e.g. non integer or
+    above maximum)
 
 List of available URL parameters
 ::::::::::::::::::::::::::::::::
@@ -232,6 +235,8 @@ List of available URL parameters
 
 Combining all parameters
 ::::::::::::::::::::::::
+
+Filtering, sorting and paginating can all be combined together.
 
 * ``/articles?_sort=-last_modified&_offset=142&_limit=100``
 
@@ -292,6 +297,9 @@ For v2, the server will fetch the content, and assign the following attributes w
 - ``excerpt``: The first 200 words of the article
 - ``word_count``: Total word count of the article
 
+If the request header ``If-Unmodified-Since`` is provided, and if the record has
+changed meanwhile, a **412 Precondition failed** error is returned.
+
 
 GET /articles/<id>
 ------------------
@@ -316,24 +324,6 @@ Delete a specific article by its id.
 
 The DELETE response is the record that was deleted.
 
-
-If the request header ``If-Unmodified-Since`` is provided, and if the record has
-changed meanwhile, a **412 Precondition failed** error is returned.
-
-
-PUT /articles/<id>
-------------------
-
-**Requires an FxA OAuth authentication**
-
-Replace a specific article by its id. The PUT body is a JSON
-mapping containing at least:
-
-- ``url``
-- ``title``
-- ``added_by``
-
-The PUT response is the modified record (full).
 
 If the request header ``If-Unmodified-Since`` is provided, and if the record has
 changed meanwhile, a **412 Precondition failed** error is returned.
@@ -375,6 +365,19 @@ changed meanwhile, a **412 Precondition failed** error is returned.
 :note:
     If ``unread`` is changed to true, ``marked_read_by`` and ``marked_read_on``
     are changed automatically to null.
+
+
+PUT /articles/<id>
+------------------
+
+**Requires an FxA OAuth authentication**
+
+Equivalent of DELETE and POST on this specific id.
+
+The PUT response is the newly created record (full).
+
+If the request header ``If-Unmodified-Since`` is provided, and if the record has
+changed meanwhile, a **412 Precondition failed** error is returned.
 
 
 Batch operations
@@ -459,7 +462,7 @@ Pros & Cons
 Timestamp header
 ================
 
-The ``Timestamp`` header will be included with all “200” and “401” responses, giving the current POSIX timestamp as seen by the server, in seconds (*epoch*). It can be used by the client to adjust the time used for the ``Modified-Since`` header (*last sync*).
+The ``Timestamp`` header will be included in responses (>=200 and <400), giving the current POSIX timestamp as seen by the server, in seconds (*epoch*). It can be used by the client to adjust the time used for the ``Modified-Since`` header (*last sync*).
 
 ::
 
@@ -517,12 +520,18 @@ If the HTTP status is not OK (<200 or >=400), the response contains a JSON mappi
         "code": 400,
         "errno": 109,
         "error": "Bad Request",
-        "message": "Invalid request parameter",
+        "message": "Invalid posted data",
         "info": "https://server/docs/api.html#errors",
-        "validation": {
-            "keys": ["token"],
-            "source": "payload"
-        }
+        "validation": [{
+            "name": "title"
+            "description": "Required",
+            "location": "body",
+        },
+        {
+            "name": "url"
+            "description": "Invalid URL format",
+            "location": "body",
+        }]
     }
 
 +-------------+-------+------------------------------------------------+
@@ -538,7 +547,7 @@ If the HTTP status is not OK (<200 or >=400), the response contains a JSON mappi
 +-------------+-------+------------------------------------------------+
 | 400         | 108   | missing request parameter                      |
 +-------------+-------+------------------------------------------------+
-| 400         | 108   | missing request parameter                      |
+| 400         | 109   | invalid posted data                            |
 +-------------+-------+------------------------------------------------+
 | 401         | 110   | Invalid Token                                  |
 +-------------+-------+------------------------------------------------+
