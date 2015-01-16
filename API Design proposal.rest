@@ -44,50 +44,65 @@ So far the FxA server only handles the ``profile`` scope.
 See https://github.com/mozilla-services/readinglist/issues/16.
 
 
+Hawk
+::::
+
+*(Draft, undecided)*
+
+A Hawk token could be generated from a OAuth bearer token, a Basic auth login/password
+or a simple string.
+
+**Pros and cons**
+
+* Session is persisted in the API, the bearer token is not checked at each request
+* User authentication could be decorrelated from Firefox Accounts
+* Clients could start using the API without FxA (e.g. single device)
+
+
 Data model
 ==========
 
 **Articles**
 
-+--------------------+------------+----------------------------------+
-| Attribute          | Type       | Comment                          |
-+====================+============+==================================+
-| ``id``             | UUID       |                                  |
-+--------------------+------------+----------------------------------+
-| ``last_modified``  | Timestamp  | server timestamp                 |
-+--------------------+------------+----------------------------------+
-| ``url``            | URL        | valid (RFC)                      |
-+--------------------+------------+----------------------------------+
-| ``title``          | String(255)| 1 character min.                 |
-+--------------------+------------+----------------------------------+
-| ``resolved_url``   | URL        |                                  |
-+--------------------+------------+----------------------------------+
-| ``resolved_title`` | String(255)|                                  |
-+--------------------+------------+----------------------------------+
-| ``excerpt``        | Text       | first 200 words of the article   |
-+--------------------+------------+----------------------------------+
-| ``status``         | Enum       | {0: OK, 1: archived, 2: deleted} |
-+--------------------+------------+----------------------------------+
-| ``favorite``       | Boolean    |                                  |
-+--------------------+------------+----------------------------------+
-| ``is_article``     | Boolean    |                                  |
-+--------------------+------------+----------------------------------+
-| ``word_count``     | Integer    |                                  |
-+--------------------+------------+----------------------------------+
-| ``unread``         | Boolean    |                                  |
-+--------------------+------------+----------------------------------+
-| ``added_by``       | Device     | device name (cf. issue #23)      |
-+--------------------+------------+----------------------------------+
-| ``added_on``       | Timestamp  | device timestamp                 |
-+--------------------+------------+----------------------------------+
-| ``stored_on``      | Timestamp  | server timestamp                 |
-+--------------------+------------+----------------------------------+
-| ``marked_read_by`` | Device     | device name (cf. issue #23)      |
-+--------------------+------------+----------------------------------+
-| ``marked_read_on`` | Timestamp  | device timestamp                 |
-+--------------------+------------+----------------------------------+
-| ``read_position``  | Integer    | Words read from the beginning    |
-+--------------------+------------+----------------------------------+
++--------------------+-------------+----------------------------------+
+| Attribute          | Type        | Comment                          |
++====================+============-+==================================+
+| ``id``             | UUID        |                                  |
++--------------------+-------------+----------------------------------+
+| ``last_modified``  | Timestamp   | server timestamp                 |
++--------------------+-------------+----------------------------------+
+| ``url``            | URL         | valid (RFC)                      |
++--------------------+-------------+----------------------------------+
+| ``title``          | String(1024)| 1 character min.                 |
++--------------------+-------------+----------------------------------+
+| ``resolved_url``   | URL         |                                  |
++--------------------+-------------+----------------------------------+
+| ``resolved_title`` | String(1024)|                                  |
++--------------------+-------------+----------------------------------+
+| ``excerpt``        | Text        | first 200 words of the article   |
++--------------------+-------------+----------------------------------+
+| ``status``         | Enum        | {0: OK, 1: archived, 2: deleted} |
++--------------------+-------------+----------------------------------+
+| ``favorite``       | Boolean     |                                  |
++--------------------+-------------+----------------------------------+
+| ``is_article``     | Boolean     |                                  |
++--------------------+-------------+----------------------------------+
+| ``word_count``     | Integer     |                                  |
++--------------------+-------------+----------------------------------+
+| ``unread``         | Boolean     |                                  |
++--------------------+-------------+----------------------------------+
+| ``added_by``       | Device      | device name (cf. issue #23)      |
++--------------------+-------------+----------------------------------+
+| ``added_on``       | Timestamp   | device timestamp                 |
++--------------------+-------------+----------------------------------+
+| ``stored_on``      | Timestamp   | server timestamp                 |
++--------------------+-------------+----------------------------------+
+| ``marked_read_by`` | Device      | device name (cf. issue #23)      |
++--------------------+-------------+----------------------------------+
+| ``marked_read_on`` | Timestamp   | device timestamp                 |
++--------------------+-------------+----------------------------------+
+| ``read_position``  | Integer     | Words read from the beginning    |
++--------------------+-------------+----------------------------------+
 
 API
 ===
@@ -122,11 +137,12 @@ Returns all articles of the current user.
 
 The returned value is a JSON mapping containing:
 
-- ``items``: the list of articles
-- ``meta``: a JSON mapping containing:
-    - ``total``: number of items total
+- ``items``: the list of articles, with exhaustive attributes
 
 `See all article attributes <https://github.com/mozilla-services/readinglist/wiki/API-Design-proposal#data-model>`_
+
+A ``Total-Records`` header is sent back to indicate the total number of records
+included in the response.
 
 A header ``Last-modified`` will provide the timestamp of the latest modification
 on the collection (including deletions). It is likely to be used by client to provide
@@ -171,7 +187,10 @@ Sorting
 * ``/articles?sort=-last_modified,title``
 
 :note:
-    Articles will be ordered by ``-stored_on`` by default (i.e. by age).
+    Articles will be ordered by ``-stored_on`` by default (i.e. newest first).
+
+:note:
+    Ordering on a boolean field gives ``true`` values first.
 
 :note:
     Will return an error if an attribute is unknown.
@@ -187,42 +206,45 @@ The ``_since`` parameter is provided as an alias for ``min_last_modified``.
 The new value of the collection lastest modification is provided in headers (see above).
 
 If the request header ``If-Modified-Since`` is provided, and if the collection has not
-suffered changes meanwhile, a **304 Not Modified** response is returned.
+suffered changes meanwhile, a ``304 Not Modified`` response is returned.
 
 
 Pagination
 ::::::::::
 
-Paging is performed through ``_limit`` and ``_offset`` parameters.
+Paging is performed through a ``_limit`` parameter and a ``Next-Page`` response header.
 
-Client should begin by issuing a **GET /articles?_limit=<LIMIT>** request, which
-will return up to *<LIMIT>* items. If there were additional items matching the
-query, the response will include an ``Next-Offset`` header to let subsequent
-requests skip over the items that were just returned.
+Client should begin by issuing a *GET /articles?_limit=<LIMIT>* request, which
+will return up to *<LIMIT>* items.
 
-To fetch additional items, the request is repeated using the value from ``Next-Offset``
-as the ``_offset`` parameter. If the response includes a new ``Next-Offset`` value,
-then there are yet more items to be fetched and the process should be repeated;
-if it does not then all available items have been returned.
+* ``/articles?_limit=100``
 
-* ``/articles?_limit=100&_offset=222``
+If there were additional items matching the query, the response will be a
+``206 Partial Content`` and include a ``Next-Page`` header containing the next
+page full URL.
+
+To fetch additional items, the next request is performed on the URL obtained from ``Next-Page`` header.
+This process is repeated until the response does not include the ``Next-Page`` header.
 
 To guard against other clients making concurrent changes to the collection, this
 technique should always be combined with the ``If-Unmodified-Since`` header.
 
+The last modified timestamp shall be checked against the currently filtered collection
+only, in order to prevent filtered lists to be obstructed by modification or creation of
+non matching records.
+
 :note:
-    Will return a **412 Precondition failed** error if a modification has occured since
+    Will return a ``412 Precondition failed`` error if a modification has occured since
     the first pagination call. Pagination can be *resumed* after having polled
     the collection for changes and obtained the new last modified value (see above).
-
-    The last modified timestamp is checked against the whole collection, even if the paginated list is filtered.
 
 :note:
     Will return an error if ``If-Unmodified-Since`` is not provided.
 
 :note:
-    Will return an error if limit and offset have invalid values (e.g. non integer or
+    Will return an error if limit has invalid values (e.g. non integer or
     above maximum)
+
 
 List of available URL parameters
 ::::::::::::::::::::::::::::::::
@@ -231,14 +253,13 @@ List of available URL parameters
 - ``_since``: polling changes
 - ``_sort``: order list
 - ``_limit``: pagination max size
-- ``_offset``: pagination continuation
 
 Combining all parameters
 ::::::::::::::::::::::::
 
 Filtering, sorting and paginating can all be combined together.
 
-* ``/articles?_sort=-last_modified&_offset=142&_limit=100``
+* ``/articles?_sort=-last_modified&_limit=100``
 
 
 POST /articles
@@ -254,10 +275,13 @@ mapping containing:
 - ``added_by``
 
 :note:
-    The device name (``added_by``) could be provided through a ``Device-Name`` header instead ?
-    ``User-Agent`` ? Session variable ?
+    Since the device which added the article can differ from the current device
+    (e.g. while importing), the device name is not provided through a request header.
 
 The POST response body is the newly created record, if all posted values are valid. Additional optional attributes can also be specified:
+
+If the request header ``If-Unmodified-Since`` is provided, and if the record has
+changed meanwhile, a ``412 Precondition failed`` error is returned.
 
 **Optional values**
 
@@ -267,10 +291,8 @@ The POST response body is the newly created record, if all posted values are val
 - ``unread``
 - ``status``
 - ``is_article``
-
-**Validation**
-
-If the posted values are invalid (e.g. *added_on is not an integer*) an error response is returned with status ``400``. `See details on error responses <https://github.com/mozilla-services/readinglist/wiki/API-Design-proposal#error-responses>`_.
+- ``resolved_url``
+- ``resolved_title``
 
 **Auto default values**
 
@@ -297,8 +319,34 @@ For v2, the server will fetch the content, and assign the following attributes w
 - ``excerpt``: The first 200 words of the article
 - ``word_count``: Total word count of the article
 
-If the request header ``If-Unmodified-Since`` is provided, and if the record has
-changed meanwhile, a **412 Precondition failed** error is returned.
+
+Validation
+::::::::::
+
+If the posted values are invalid (e.g. *added_on is not an integer*) an error response is returned with status ``400``. `See details on error responses <https://github.com/mozilla-services/readinglist/wiki/API-Design-proposal#error-responses>`_.
+
+:note:
+    *(undecided)* For some cases, it can make sense for the server to fix arbitrarily
+    validation errors on records (e.g. truncating long titles).
+
+
+Conflicts
+:::::::::
+
+Articles URL are unique per user (both ``url`` and ``resolved_url``).
+
+:note:
+    A ``url`` always resolves towards the same URL. If ``url`` is not unique, then
+    its ``resolved_url`` won't either.
+
+:note:
+    Unicity on URLs is determined the full URL, including location hash.
+    (e.g. http://news.com/day-1.html#paragraph1, http://spa.com/#/content/3)
+
+If an article is created with an URL that already exists, a ``303 See Other`` response
+is returned to indicate the existing record.
+
+If the existing article had a deleted status (``status=2``), it is revamped to OK status (``status=0``).
 
 
 GET /articles/<id>
@@ -312,7 +360,11 @@ For convenience and consistency, a header ``Last-modified`` will also repeat the
 value of ``last_modified``.
 
 If the request header ``If-Modified-Since`` is provided, and if the record has not
-changed meanwhile, a **304 Not Modified** is returned.
+changed meanwhile, a ``304 Not Modified`` is returned.
+
+:note:
+    Even though article URLs are unique together, we use the article id field
+    to target individual records.
 
 
 DELETE /articles/<id>
@@ -324,9 +376,11 @@ Delete a specific article by its id.
 
 The DELETE response is the record that was deleted.
 
+If the record is missing (or already deleted), a ``404 Not Found`` is returned. The client might
+decide to ignore it.
 
 If the request header ``If-Unmodified-Since`` is provided, and if the record has
-changed meanwhile, a **412 Precondition failed** error is returned.
+changed meanwhile, a ``412 Precondition failed`` error is returned.
 
 
 PATCH /articles/<id>
@@ -347,14 +401,24 @@ The PATCH response is the modified record (full).
 - ``unread``
 - ``status``
 - ``is_article``
+- ``resolved_url``
+- ``resolved_title``
+- ``read_position``
 
+If the record is missing (or already deleted), a ``404 Not Found`` error is returned. The client might
+decide to ignore it.
 
 If the request header ``If-Unmodified-Since`` is provided, and if the record has
-changed meanwhile, a **412 Precondition failed** error is returned.
-
+changed meanwhile, a ``412 Precondition failed`` error is returned.
 
 :note:
     ``last_modified`` is updated to the current server timestamp.
+
+:note:
+    Changing ``read_position`` never generates conflicts.
+
+:note:
+    ``read_position`` can only be changed for a greater value than the current one.
 
 :note:
     If ``unread`` is changed to false, ``marked_read_on`` and ``marked_read_by`` are expected to be provided.
@@ -367,17 +431,23 @@ changed meanwhile, a **412 Precondition failed** error is returned.
     are changed automatically to null.
 
 
-PUT /articles/<id>
-------------------
+Delete status
+:::::::::::::
 
-**Requires an FxA OAuth authentication**
+Changing an article status to deleted (``status=2``) will clear the following fields:
 
-Equivalent of DELETE and POST on this specific id.
+- ``favorite``
+- ``unread``
+- ``read_position``
 
-The PUT response is the newly created record (full).
 
-If the request header ``If-Unmodified-Since`` is provided, and if the record has
-changed meanwhile, a **412 Precondition failed** error is returned.
+Conflicts
+:::::::::
+
+*(Draft)*
+
+If the modification of ``resolved_url`` introduces a conflict, because another
+record violates unicity, a ``409 Conflict`` error response is returned.
 
 
 Batch operations
@@ -459,20 +529,31 @@ Pros & Cons
 * It looks to be a convention for several REST APIs (`Neo4J <http://neo4j.com/docs/milestone/rest-api-batch-ops.html>`_, `Facebook <https://developers.facebook.com/docs/graph-api/making-multiple-requests>`_, `Parse <https://parse.com/docs/rest#objects-batch>`_)
 
 
-Timestamp header
-================
+Timestamps
+==========
 
-The ``Timestamp`` header will be included in responses (>=200 and <400), giving the current POSIX timestamp as seen by the server, in seconds (*epoch*). It can be used by the client to adjust the time used for the ``Modified-Since`` header (*last sync*).
+In order to avoid race conditions, all timestamps manipulated by the server are
+not true HTTP date values.
+
+Instead, a timestamp will be an internal «revision» counter, i.e. a long integer
+incremented at each «write» request.
+
+The current ``Timestamp`` value will be added in header on each response:
 
 ::
 
     Timestamp: 1419433186
 
+:note:
+    Both fields ``added_on`` and ``marked_on`` will contain true timestamps, from device perspective.
+
+(*Clarify*) When POSIX timestamp is used (e.g. value of last_modified field), when revision timestamp is used (e.g. if-unmodified-since)
+
 
 Backoff indicators
 ==================
 
-A ``Backoff`` header will be added to the responses when the server is under heavy load. It provides the client with a number of seconds during which it should avoid doing unnecessary requests.
+A ``Backoff`` header will be added to the success responses (>=200 and <400) when the server is under heavy load. It provides the client with a number of seconds during which it should avoid doing unnecessary requests.
 
 ::
 
@@ -491,7 +572,7 @@ A ``Backoff`` header will be added to the responses when the server is under hea
 Retry-After indicators
 ======================
 
-On a 5XX error, the ``Retry-After`` header is returned telling the client how many seconds it should wait before trying again.
+A ``Retry-After`` header will be added to error responses (>=500), telling the client how many seconds it should wait before trying again.
 
 ::
 
@@ -555,6 +636,8 @@ If the HTTP status is not OK (<200 or >=400), the response contains a JSON mappi
 +-------------+-------+------------------------------------------------+
 | 403         | 121   | Resource's access forbidden for this user      |
 +-------------+-------+------------------------------------------------+
+| 409         | ?     | Another resource violates constraint           |
++-------------+-------+------------------------------------------------+
 | 411         | 112   | Content-Length header was not provided         |
 +-------------+-------+------------------------------------------------+
 | 413         | 113   | Request body too large                         |
@@ -564,6 +647,10 @@ If the HTTP status is not OK (<200 or >=400), the response contains a JSON mappi
 | 500         | 999   | Internal Server Error                          |
 +-------------+-------+------------------------------------------------+
 | 503         | 201   | Service Temporary unavailable due to high load |
++-------------+-------+------------------------------------------------+
+| 5??         | 202   | Client version too old                         |
++-------------+-------+------------------------------------------------+
+| 513         | ?     | Service Decommissioned                         |
 +-------------+-------+------------------------------------------------+
 
 
@@ -584,3 +671,16 @@ Deprecation
 
 A track of the client version will be kept to know after which date each old version can be shutdown.
 The date of the end of support is provided in the API root URL (e.g. ``/v0``)
+
+Using the ``Alert`` header, the server can communicate any potential warning messages, information, or other alerts.
+The value is JSON mapping with the following attributes:
+
+* ``code``: one of the strings ``"deprecated-client"``, ``"soft-eol"`` or ``"hard-eol"``
+* ``message``: a human-readable message
+* ``url``: a URL at which more information is available
+
+A ``503 Service Unavailable`` error response can be returned if the client version
+is too old.
+
+A ``513 Service Decommissioned`` error response can be returned indicating that
+the service has been replaced with a new and better service using some as-yet-undesigned protocol.
