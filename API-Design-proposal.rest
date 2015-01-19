@@ -368,6 +368,9 @@ Articles URL are unique per user (both ``url`` and ``resolved_url``).
     Unicity on URLs is determined the full URL, including location hash.
     (e.g. http://news.com/day-1.html#paragraph1, http://spa.com/#/content/3)
 
+:note:
+    Deleted items should be taken into account for URL unicity.
+
 If an article is created with an URL that already exists, a ``303 See Other`` response
 is returned to indicate the existing record.
 
