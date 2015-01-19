@@ -183,7 +183,7 @@ Prefix attribute name with ``not_``:
 Sorting
 :::::::
 
-* ``/articles?sort=-last_modified,title``
+* ``/articles?_sort=-last_modified,title``
 
 :note:
     Articles will be ordered by ``-stored_on`` by default (i.e. newest first).
@@ -238,7 +238,7 @@ To fetch additional items, the next request is performed on the URL obtained fro
 This process is repeated until the response does not include the ``Next-Page`` header.
 
 :note:
-    Using the ``Next-Page`` technique (i.e.  *`continuation token <http://vermorel.com/journal/2010/2/22/paging-indices-vs-continuation-tokens.html>`_*)
+    Using the ``Next-Page`` technique (i.e. `continuation tokens <http://vermorel.com/journal/2010/2/22/paging-indices-vs-continuation-tokens.html>`_)
     the implementation of pagination is completely hidden from clients, and thus
     completely interchangeable.
 
