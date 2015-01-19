@@ -59,6 +59,7 @@ or a simple string.
 * User authentication could be decorrelated from Firefox Accounts
 * Clients could start using the API without FxA (e.g. single device)
 * Requests cannot be replayed by an attacker
+* Obtained Hawk tokens cannot be used anywhere else, contrary to Bearer token which can be reused within the whole FxA eco-system
 
 
 Data model
