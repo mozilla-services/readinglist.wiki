@@ -55,8 +55,10 @@ or a simple string.
 **Pros and cons**
 
 * Session is persisted in the API, the bearer token is not checked at each request
+* If FxA is down, sessions may still allow to authenticate requests
 * User authentication could be decorrelated from Firefox Accounts
 * Clients could start using the API without FxA (e.g. single device)
+* Requests cannot be replayed by an attacker
 
 
 Data model
