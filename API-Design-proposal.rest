@@ -45,7 +45,7 @@ See https://github.com/mozilla-services/readinglist/issues/16.
 
 
 Hawk
-::::
+----
 
 *(Draft, undecided)*
 
@@ -66,7 +66,7 @@ Data model
 
 +--------------------+-------------+----------------------------------+
 | Attribute          | Type        | Comment                          |
-+====================+============-+==================================+
++====================+=============+==================================+
 | ``id``             | UUID        |                                  |
 +--------------------+-------------+----------------------------------+
 | ``last_modified``  | Timestamp   | server timestamp                 |
@@ -144,9 +144,8 @@ The returned value is a JSON mapping containing:
 A ``Total-Records`` header is sent back to indicate the total number of records
 included in the response.
 
-A header ``Last-modified`` will provide the timestamp of the latest modification
-on the collection (including deletions). It is likely to be used by client to provide
-``If-Modified-Since`` or ``If-Unmodified-Since`` headers in subsequent requests.
+A header ``Timestamp`` will provide the current timestamp of the collection (*see Server timestamps section*).
+It is likely to be used by client to provide ``If-Modified-Since`` or ``If-Unmodified-Since`` headers in subsequent requests.
 
 
 Filtering
@@ -179,7 +178,7 @@ Prefix attribute name with ``not_``:
     Will return an error if an attribute is unknown.
 
 :note:
-    The ``Last-Modified`` response header will always be the same as the unfiltered collection.
+    The ``Timestamp`` response header will always be the same as the unfiltered collection.
 
 Sorting
 :::::::
@@ -199,11 +198,12 @@ Sorting
 Polling for changes
 :::::::::::::::::::
 
-The ``_since`` parameter is provided as an alias for ``min_last_modified``.
+The ``_since`` parameter is provided as an alias for ``min_last_modified``
+(*greater or equal*).
 
 * ``/articles?_since=123456``
 
-The new value of the collection lastest modification is provided in headers (see above).
+The new value of the collection lastest modification is provided in headers (*see Server timestamps section*).
 
 If the request header ``If-Modified-Since`` is provided, and if the collection has not
 suffered changes meanwhile, a ``304 Not Modified`` response is returned.
@@ -226,24 +226,27 @@ page full URL.
 To fetch additional items, the next request is performed on the URL obtained from ``Next-Page`` header.
 This process is repeated until the response does not include the ``Next-Page`` header.
 
-To guard against other clients making concurrent changes to the collection, this
-technique should always be combined with the ``If-Unmodified-Since`` header.
-
-The last modified timestamp shall be checked against the currently filtered collection
-only, in order to prevent filtered lists to be obstructed by modification or creation of
-non matching records.
-
 :note:
-    Will return a ``412 Precondition failed`` error if a modification has occured since
-    the first pagination call. Pagination can be *resumed* after having polled
-    the collection for changes and obtained the new last modified value (see above).
+    Using the ``Next-Page`` technique (i.e.  *`continuation token <http://vermorel.com/journal/2010/2/22/paging-indices-vs-continuation-tokens.html>`_*)
+    the implementation of pagination is completely hidden from clients, and thus
+    completely interchangeable.
 
-:note:
-    Will return an error if ``If-Unmodified-Since`` is not provided.
+Pagination on a filtered collection should not be obstructed by modification or creation of non matching records.
+
+To guard against other clients making concurrent changes to the collection, the
+next page URL will contain information about the collection obtained on the first
+pagination call.
 
 :note:
     Will return an error if limit has invalid values (e.g. non integer or
     above maximum)
+
+:note:
+    Will return a ``412 Precondition failed`` error if a modification has occured since
+    the first pagination call.
+
+    Pagination should be restarted from the first page, i.e. without pagination
+    parameters.
 
 
 List of available URL parameters
@@ -253,6 +256,8 @@ List of available URL parameters
 - ``_since``: polling changes
 - ``_sort``: order list
 - ``_limit``: pagination max size
+- ``_page_token``: pagination continuation token
+
 
 Combining all parameters
 ::::::::::::::::::::::::
@@ -356,7 +361,7 @@ GET /articles/<id>
 
 Returns a specific article by its id.
 
-For convenience and consistency, a header ``Last-modified`` will also repeat the
+For convenience and consistency, a header ``Timestamp`` will also repeat the
 value of ``last_modified``.
 
 If the request header ``If-Modified-Since`` is provided, and if the record has not
@@ -529,11 +534,11 @@ Pros & Cons
 * It looks to be a convention for several REST APIs (`Neo4J <http://neo4j.com/docs/milestone/rest-api-batch-ops.html>`_, `Facebook <https://developers.facebook.com/docs/graph-api/making-multiple-requests>`_, `Parse <https://parse.com/docs/rest#objects-batch>`_)
 
 
-Timestamps
-==========
+Server timestamps
+=================
 
 In order to avoid race conditions, all timestamps manipulated by the server are
-not true HTTP date values.
+not true HTTP date values, nor milliseconds EPOCH timestamps.
 
 Instead, a timestamp will be an internal «revision» counter, i.e. a long integer
 incremented at each «write» request.
@@ -545,9 +550,8 @@ The current ``Timestamp`` value will be added in header on each response:
     Timestamp: 1419433186
 
 :note:
-    Both fields ``added_on`` and ``marked_on`` will contain true timestamps, from device perspective.
-
-(*Clarify*) When POSIX timestamp is used (e.g. value of last_modified field), when revision timestamp is used (e.g. if-unmodified-since)
+    Both fields ``added_on`` and ``marked_on`` will contain actual timestamps
+    (from device perspective), used for calendar year information display.
 
 
 Backoff indicators
