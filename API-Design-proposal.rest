@@ -195,6 +195,14 @@ Sorting
     Will return an error if an attribute is unknown.
 
 
+Counting
+::::::::
+
+In order to count the number of records, by status for example, without fetching
+the actual collection, a ``HEAD`` request can be used. The ``Total-Records`` response
+header will then provide the total number of records.
+
+
 Polling for changes
 :::::::::::::::::::
 
@@ -204,6 +212,9 @@ The ``_since`` parameter is provided as an alias for ``min_last_modified``
 * ``/articles?_since=123456``
 
 The new value of the collection lastest modification is provided in headers (*see Server timestamps section*).
+
+When the since parameter is provided, every deleted articles will appear in the
+list with a deleted status (``status=2``).
 
 If the request header ``If-Modified-Since`` is provided, and if the collection has not
 suffered changes meanwhile, a ``304 Not Modified`` response is returned.
@@ -256,6 +267,10 @@ List of available URL parameters
 - ``_since``: polling changes
 - ``_sort``: order list
 - ``_limit``: pagination max size
+
+Some additional internal parameters are used by pagination. Client should not
+be aware of them, since they are set and provided through the ``Next-Page`` header.
+
 - ``_page_token``: pagination continuation token
 
 
@@ -330,6 +345,11 @@ Validation
 
 If the posted values are invalid (e.g. *added_on is not an integer*) an error response is returned with status ``400``. `See details on error responses <https://github.com/mozilla-services/readinglist/wiki/API-Design-proposal#error-responses>`_.
 
+
+:note:
+    The ``status`` can take only ``0`` (OK) and ``1`` (archived), even though
+    the server sets it to ``2`` when including deleted articles in the collection.
+
 :note:
     *(undecided)* For some cases, it can make sense for the server to fix arbitrarily
     validation errors on records (e.g. truncating long titles).
@@ -351,7 +371,9 @@ Articles URL are unique per user (both ``url`` and ``resolved_url``).
 If an article is created with an URL that already exists, a ``303 See Other`` response
 is returned to indicate the existing record.
 
-If the existing article had a deleted status (``status=2``), it is revamped to OK status (``status=0``).
+The response body is a JSON mapping, with the following attribute:
+
+- ``id``: the id of the conflicting record
 
 
 GET /articles/<id>
@@ -386,6 +408,14 @@ decide to ignore it.
 
 If the request header ``If-Unmodified-Since`` is provided, and if the record has
 changed meanwhile, a ``412 Precondition failed`` error is returned.
+
+:note:
+    Once deleted, an article will appear in the collection with a deleted status
+    (``status=2``) and will have most of its fields empty.
+
+:note:
+    The server will have to implement an internal mechanism to will keep track of deleted items,
+    and purge them eventually.
 
 
 PATCH /articles/<id>
@@ -435,15 +465,8 @@ changed meanwhile, a ``412 Precondition failed`` error is returned.
     If ``unread`` is changed to true, ``marked_read_by`` and ``marked_read_on``
     are changed automatically to null.
 
-
-Delete status
-:::::::::::::
-
-Changing an article status to deleted (``status=2``) will clear the following fields:
-
-- ``favorite``
-- ``unread``
-- ``read_position``
+:note:
+    As mentionned in the *Validation section*, an article status cannot take the value ``2``.
 
 
 Conflicts
@@ -454,6 +477,10 @@ Conflicts
 If the modification of ``resolved_url`` introduces a conflict, because another
 record violates unicity, a ``409 Conflict`` error response is returned.
 
+The error attributes will be set:
+
+- ``info``: the URL of the conflicting record
+
 
 Batch operations
 ================
@@ -463,7 +490,12 @@ Batch operations
 POST /batch
 -----------
 
-The POST body is a list, each item is a JSON mapping representing a request, with the following attribute:
+The POST body is a mapping, with the following attributes:
+
+- ``requests``: the list of requests
+- ``defaults``: (*optional*) values in common for all requests
+
+ Each request is a JSON mapping, with the following attribute:
 
 - ``method``: HTTP verb
 - ``path``: URI
@@ -472,66 +504,138 @@ The POST body is a list, each item is a JSON mapping representing a request, wit
 
 ::
 
-    [
-      {
-        "method" : "PATCH",
-        "path" : "/articles/409",
-        "body" : {
-          "read_position" : 3477
-        }
-      },
-      {
+    {
+      "defaults": {
         "method" : "POST",
         "path" : "/articles",
-        "body" : {
-          "title": "MoFo",
-          "url" : "http://mozilla.org"
-        },
         "headers" : {
-          "Device-Name": "John iPad"
+          ...
         }
       },
+      "requests": [
+        {
+          "body" : {
+            "title": "MoFo",
+            "url" : "http://mozilla.org"
+          }
+        },
+        {
+          "body" : {
+            "title": "MoCo",
+            "url" : "http://mozilla.com"
+          }
+        },
+        {
+          "method" : "PATCH",
+          "path" : "/articles/409",
+          "body" : {
+            "read_position" : 3477
+          }
+        }
+      ]
     ]
 
-The response body is a list of all responses (*in the same order*):
+The response body is a list of all responses:
 
 ::
 
-    [
-      {
-        "path" : "/articles/409",
-        "status": 200,
-        "body" : {
-          "url": "...",
-          ...
-          "read_position" : 3477
-        },
-        "headers": {
-           "TimeStamp": 39767890,
-           ...
-        }
-      },
-      {
+    {
+      "defaults": {
         "path" : "/articles",
-        "status": 201,
-        "body" : {
-          "title": "MoFo",
-          "url" : "http://mozilla.org",
-          ...
-        },
-        "headers": {
-          ...
-        }
       },
+      "responses": [
+        {
+          "path" : "/articles/409",
+          "status": 200,
+          "body" : {
+            "id": 409,
+            "url": "...",
+            ...
+            "read_position" : 3477
+          },
+          "headers": {
+            ...
+          }
+        },
+        {
+          "status": 201,
+          "body" : {
+            "id": 411,
+            "title": "MoFo",
+            "url" : "http://mozilla.org",
+            ...
+          },
+        },
+        {
+          "status": 201,
+          "body" : {
+            "id": 412,
+            "title": "MoCo",
+            "url" : "http://mozilla.com",
+            ...
+          },
+        },
+      ]
     ]
 
 
+:note:
+     The responses are not necessarily in the same order of the requests.
+
+
 Pros & Cons
------------
+:::::::::::
 
 * This respects REST principles
 * This is easy for the client to handle, since it just has to pile up HTTP requests while offline
 * It looks to be a convention for several REST APIs (`Neo4J <http://neo4j.com/docs/milestone/rest-api-batch-ops.html>`_, `Facebook <https://developers.facebook.com/docs/graph-api/making-multiple-requests>`_, `Parse <https://parse.com/docs/rest#objects-batch>`_)
+* Payload of response can be heavy, especially while importing huge collections
+
+
+Massive operations
+------------------
+
+*(Undecided, Draft)*
+
+In order to limit the size of reponses payloads, a request header ``Light-Response``
+can be added. Only ``status`` and ``body`` attributes will be returned,
+and only fields specified in the header will be included.
+
+For example, with ``Light-Response: id, stored_on, errno, info``:
+::
+
+    {
+      "responses": [
+        {
+          "status": 200,
+          "body" : {
+            "id": "409",
+            "stored_on": "1234567"
+          }
+        },
+        {
+          "status": 201,
+          "body" : {
+            "id": 412,
+            "stored_on": "988767568"
+          }
+        },
+        {
+          "status": 409,
+          "body" : {
+            "errno": 122,
+            "info": "http://server/v1/articles/970",
+          }
+        },
+        {
+          "status": 303,
+          "body" : {
+            "id": "667",
+          }
+        }
+      ]
+    ]
+
 
 
 Server timestamps
