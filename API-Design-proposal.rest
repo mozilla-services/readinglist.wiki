@@ -754,6 +754,8 @@ If the HTTP status is not OK (<200 or >=400), the response contains a JSON mappi
 +-------------+-------+------------------------------------------------+
 | 411         | 112   | Content-Length header was not provided         |
 +-------------+-------+------------------------------------------------+
+| 412         | 114   | Resource was modified meanwhile                |
++-------------+-------+------------------------------------------------+
 | 413         | 113   | Request body too large                         |
 +-------------+-------+------------------------------------------------+
 | 429         | 117   | Client has sent too many requests              |
