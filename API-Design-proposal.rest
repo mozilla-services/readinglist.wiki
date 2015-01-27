@@ -147,7 +147,7 @@ The returned value is a JSON mapping containing:
 A ``Total-Records`` header is sent back to indicate the total number of records
 included in the response.
 
-A header ``Timestamp`` will provide the current timestamp of the collection (*see Server timestamps section*).
+A header ``Last-Modified`` will provide the current timestamp of the collection (*see Server timestamps section*).
 It is likely to be used by client to provide ``If-Modified-Since`` or ``If-Unmodified-Since`` headers in subsequent requests.
 
 
@@ -181,7 +181,7 @@ Prefix attribute name with ``not_``:
     Will return an error if an attribute is unknown.
 
 :note:
-    The ``Timestamp`` response header will always be the same as the unfiltered collection.
+    The ``Last-Modified`` response header will always be the same as the unfiltered collection.
 
 Sorting
 :::::::
@@ -214,7 +214,7 @@ The ``_since`` parameter is provided as an alias for ``min_last_modified``
 
 * ``/articles?_since=123456``
 
-The new value of the collection lastest modification is provided in headers (*see Server timestamps section*).
+The new value of the collection latest modification is provided in headers (*see Server timestamps section*).
 
 When the since parameter is provided, every deleted articles will appear in the
 list with a deleted status (``status=2``).
@@ -389,7 +389,7 @@ GET /articles/<id>
 
 Returns a specific article by its id.
 
-For convenience and consistency, a header ``Timestamp`` will also repeat the
+For convenience and consistency, a header ``Last-Modified`` will also repeat the
 value of ``last_modified``.
 
 If the request header ``If-Modified-Since`` is provided, and if the record has not
@@ -650,19 +650,20 @@ Server timestamps
 In order to avoid race conditions, all timestamps manipulated by the server are
 not true HTTP date values, nor milliseconds EPOCH timestamps.
 
-Instead, a timestamp will be an internal «revision» counter, i.e. a long integer
-incremented at each «write» request.
+They are milliseconds EPOCH timestamps with the guarantee of a change per timestamp update.
+If two changes happen at the same millisecond, they will have two differents timestamps.
 
-The current ``Timestamp`` value will be added in header on each response:
+In get you will get a Last-Modified header with the last timestamps of the collection for a given user.
 
 ::
 
-    Timestamp: 1419433186
+    Last-Modified: 1422375916186
 
 :note:
     Both fields ``added_on`` and ``marked_on`` will contain actual timestamps
     (from device perspective), used for calendar year information display.
 
+All timestamp of the app will be set in milliseconds.
 
 Backoff indicators
 ==================
