@@ -301,7 +301,7 @@ mapping containing:
     Since the device which added the article can differ from the current device
     (e.g. while importing), the device name is not provided through a request header.
 
-The POST response body is the newly created record, if all posted values are valid. Additional optional attributes can also be specified:
+The POST response body is the newly created record, if all posted values are valid. A success response is ``201 Created``. Additional optional attributes can also be specified:
 
 If the request header ``If-Unmodified-Since`` is provided, and if the record has
 changed meanwhile, a ``412 Precondition failed`` error is returned.
