@@ -6,7 +6,6 @@ Each local record is required to store the server GUID (if known), the server mo
 
 A status-only change is one that can be automatically reconciled by the server: e.g., marking a record as read.
 
-
 # Phase One: upload status-only changes
 
 For all local status-only changes (i.e., changes that can be reconciled on the server with no possibility of conflicts), upload them and apply resultant changes (deletions, etc.)
@@ -15,6 +14,11 @@ By definition, any material changes downloaded from the server will apply withou
 
 Do not advance the global server timestamp. Do advance individual record timestamps.
 
+Phase One is cheap, incremental, and independent (each record can be applied individually). It's expected that clients will do partial Phase One syncs as records change locally.
+
+# Phase One, Part Two: upload new records
+
+We can also upload new records at this point. Conflicts during upload should always be simple to resolve; the new local item is typically replaced by an existing item.
 
 # Phase Two: do an incremental fetch of server-side changes
 
@@ -31,7 +35,7 @@ Make a fetch for records since the the Last-Modified header from the last comple
             * If the local record has any material changes, reconcile conflicts and mark the record for upload.
             * If the local record has only status changes, reconcile and mark for upload. (This should not occur, because status changes should be uploaded early and reconciled on the server.)
     * If we have no record locally with that GUID:
-        * If we have a record with no GUID that matches (URL etc.), reconcile that record. Note that we could upload these as part of Phase One.
+        * If we have a record with no GUID but with fields that match (e.g., same URL), reconcile that record. Note that if Phase One Part Two is used, there will be no such records.
         * If we don't, insert the remote record.
 
 Advance the server timestamp.
@@ -40,7 +44,7 @@ Advance the server timestamp.
 # Phase Three: upload new records and substantial changes
 
 * For each local record marked for upload:
-    * Upload the record.
+    * Upload the record. See also Phase One Part Two.
     * If a conflict occurs, reconcile the conflict and mark the record for upload.
     * Otherwise, mark the record as uploaded.
 * Repeat until there are no conflicts to upload.
