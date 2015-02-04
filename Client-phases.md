@@ -6,6 +6,8 @@ Each local record is required to store the server GUID (if known), the server mo
 
 A status-only change is one that can be automatically reconciled by the server: e.g., marking a record as read.
 
+It is likely that we'll optimize either status-only or all changes by constructing and storing the `PATCH` body at the time of the change.
+
 # Phase One: upload status-only changes
 
 For all local status-only changes (i.e., changes that can be reconciled on the server with no possibility of conflicts), upload them and apply resultant changes (deletions, etc.)
