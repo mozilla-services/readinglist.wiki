@@ -1,0 +1,47 @@
+This document summarizes in brief the proposed operation of the Android reading list client.
+
+# Local data storage requirements
+
+Each local record is required to store the server GUID (if known), the server modification time (if known), and a three-state flag: no local changes, status-only changes, and significant changes.
+
+A status-only change is one that can be automatically reconciled by the server: e.g., marking a record as read.
+
+
+# Phase One: upload status-only changes
+
+For all local status-only changes (i.e., changes that can be reconciled on the server with no possibility of conflicts), upload them and apply resultant changes (deletions, etc.)
+
+By definition, any material changes downloaded from the server will apply without conflicts to the local record, so this phase should always proceed without issue.
+
+Do not advance the global server timestamp. Do advance individual record timestamps.
+
+
+# Phase Two: do an incremental fetch of server-side changes
+
+Make a fetch for records since the the Last-Modified header from the last completed Phase Two. We should expect to receive records that we uploaded in Phase One (see Issue #68).
+
+* If no results, we're done here:
+    * Advance server timestamp.
+    * Proceed to Phase Three.
+
+* If we get results, then for each record:
+    * If we have a record locally with that GUID:
+        * If the local record timestamp and the server record timestamp match, this is a downloaded dupe; ignore it.
+        * If not, then apply changes.
+            * If the local record has any material changes, reconcile conflicts and mark the record for upload.
+            * If the local record has only status changes, reconcile and mark for upload. (This should not occur, because status changes should be uploaded early and reconciled on the server.)
+    * If we have no record locally with that GUID:
+        * If we have a record with no GUID that matches (URL etc.), reconcile that record. Note that we could upload these as part of Phase One.
+        * If we don't, insert the remote record.
+
+Advance the server timestamp.
+
+
+# Phase Three: upload new records and substantial changes
+
+* For each local record marked for upload:
+    * Upload the record.
+    * If a conflict occurs, reconcile the conflict and mark the record for upload.
+    * Otherwise, mark the record as uploaded.
+* Repeat until there are no conflicts to upload.
+    Phases Two and Three can result in a local record state that's a merge of local and remote data (after a conflict), waiting to be uploaded to the server. Rather than interleaving uploads into the download processing, we re-mark these records for upload, and repeatedly apply Phase Three until all uploads have succeeded.
