@@ -22,6 +22,8 @@ Phase One is cheap, incremental, and independent (each record can be applied ind
 
 We can also upload new records at this point. Conflicts during upload should always be simple to resolve; the new local item is typically replaced by an existing item.
 
+> What are possible conflicts? How do those occur? (What user actions can generate conflicts?)
+
 # Phase Two: do an incremental fetch of server-side changes
 
 Make a fetch for records since the the Last-Modified header from the last completed Phase Two. We should expect to receive records that we uploaded in Phase One (see Issue #68).
