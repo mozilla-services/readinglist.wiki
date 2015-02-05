@@ -44,7 +44,7 @@ Make a fetch for records since the the Last-Modified header from the last comple
 
 Advance the server timestamp.
 
-> What is the server timestamp?
+> What is the server timestamp? Is this stored locally? Is it simply the last modified of the most recently changed record?
 
 
 # Phase Three: upload new records and substantial changes
