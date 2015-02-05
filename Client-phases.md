@@ -44,6 +44,8 @@ Make a fetch for records since the the Last-Modified header from the last comple
 
 Advance the server timestamp.
 
+> What is the server timestamp?
+
 
 # Phase Three: upload new records and substantial changes
 
